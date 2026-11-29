@@ -1,4 +1,4 @@
-/* Meus Recibos JP — v1.22
+/* Meus Recibos JP — v1.23
    Tudo fica no aparelho (IndexedDB; até a v1.20 era localStorage,
    prefixo rec-). Nada é enviado a terceiros.
    A leitura de fotos (OCR) roda no aparelho com Tesseract.js (jpn).
@@ -182,8 +182,22 @@
    pendingExtracted carregando o photoAt da leitura. Falha da
    ponte/IA não perde a foto: avisa e cai pro OCR do aparelho,
    como na v1.18. Botões antigos, trava de duplicado, totais e
-   armazenamento: intocados. */
-var APP_VERSION = '1.22';
+   armazenamento: intocados.
+   v1.23 (2026-11-29): SINCRONIZAÇÃO AUTOMÁTICA com a nuvem (pedido
+   dele: "sincronizar toda vez que abre" + "backup automático toda
+   vez que inserir coisa nova"). Ao abrir, o app baixa a nuvem e
+   junta sozinho (merge por id, nunca apaga, em silêncio — some o
+   aviso de "backup mais novo" como passo manual). Toda gravação
+   agenda uma subida 4s depois (agrupa lançamentos seguidos); se o
+   app for pro fundo com subida pendente, ela sai na hora
+   (visibilitychange). A subida relê a nuvem antes de postar: se a
+   nuvem está igual à última vista deste aparelho, posta o estado
+   local como está (é assim que exclusões se propagam); se outro
+   aparelho subiu algo, junta antes e posta o juntado — nunca um
+   backup menor por cima de um maior. Sem ponte configurada ou sem
+   rede, nada muda e nada trava. Botões manuais de subir/baixar
+   continuam onde estavam. */
+var APP_VERSION = '1.23';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -1858,6 +1872,10 @@ function bootStorage() {
    até a v1.20, com a mesma regra: falhou, avisou. */
 function saveItems(arr) {
   var target = arr || items;
+  /* v1.23: toda gravação agenda a subida automática (a função se
+     protege sozinha: sem ponte, antes do sync de abertura ou
+     enquanto aplica a nuvem, ela não faz nada). */
+  scheduleAutoSync();
   if (storageMode !== 'idb') {
     try {
       lsSaveItems(target);
@@ -3622,7 +3640,7 @@ function driveSaveConfig() {
   localStorage.setItem('rec-driveUrl', String($('driveUrl').value || '').trim());
   localStorage.setItem('rec-driveKey', String($('driveKey').value || '').trim());
   driveSetStatus('✔️ Link e chave salvos neste aparelho.');
-  driveCheckOnOpen();
+  autoSyncOnOpen();
 }
 /* Salro Link (v1.17): texto de conexão que o dono cola no assistente
    dele (Muse), pra ele ler e lançar neste app pela mesma ponte. */
@@ -3758,6 +3776,111 @@ function driveCheckOnOpen() {
     var known = String(localStorage.getItem('rec-driveRemoteAt') || '');
     if (String(r.updatedAt) !== known) driveShowNotice(r.updatedAt);
   }).catch(function () { /* silencioso: abrir o app nunca mostra erro da nuvem */ });
+}
+
+/* ============ Sincronização automática (v1.23) ============
+   Pedido dele: "sincronizar toda vez que abre" + "backup automático
+   toda vez que inserir coisa nova" — sem tocar nos botões manuais,
+   que continuam funcionando. Desenho:
+   - ABERTURA: baixa a nuvem e junta (merge por id, nunca apaga),
+     em silêncio; falha de rede não mostra erro nem trava o app.
+   - MUDANÇA LOCAL: toda gravação (saveItems) agenda uma subida com
+     espera de 4s (agrupa lançamentos seguidos). Ao esconder o app
+     (visibilitychange), a subida pendente acontece na hora.
+   - SUBIDA SEGURA: antes de postar, relê a nuvem. Se ela está
+     EXATAMENTE como este aparelho viu por último (updatedAt igual
+     ao guardado), posta o estado local como está — é assim que
+     EXCLUSÕES se propagam. Se a nuvem mudou (outro aparelho subiu
+     algo), junta primeiro e posta o resultado juntado — nunca um
+     backup menor por cima de um maior, a regra de sempre. */
+var autoSyncReady = false;      // true depois do sync de abertura
+var autoSyncApplyingRemote = false; // true enquanto aplica a nuvem
+var autoSyncRunning = false;
+var autoSyncTimer = null;
+
+function autoSyncConfigured() {
+  var c = driveConfig();
+  return !!(c.url && c.key);
+}
+
+/* Aplica itens vindos da nuvem sem disparar nova subida. */
+function autoSyncApply(itemsIn) {
+  autoSyncApplyingRemote = true;
+  try { return applyIncomingItems(itemsIn); }
+  finally { autoSyncApplyingRemote = false; }
+}
+
+/* Baixa e junta. Resolve true se algo entrou/atualizou. Silencioso. */
+function autoSyncPull() {
+  if (!autoSyncConfigured()) return Promise.resolve(false);
+  return driveFetchJson(driveApiUrl('read'), { method: 'GET' }).then(function (r) {
+    if (!r.exists || !r.data) return false;
+    var data = r.data;
+    if (!data || typeof data !== 'object' || data.app !== 'recibos-jp' || !Array.isArray(data.items)) return false;
+    var res = autoSyncApply(data.items);
+    localStorage.setItem('rec-driveLastDown', String(Date.now()));
+    if (r.updatedAt) localStorage.setItem('rec-driveRemoteAt', String(r.updatedAt));
+    driveRenderSync();
+    driveHideNotice();
+    if (res.added || res.updated) renderHome();
+    return !!(res.added || res.updated);
+  }).catch(function () { return false; });
+}
+
+/* Sobe o estado atual, com a leitura de conferência antes. */
+function autoSyncPush() {
+  if (!autoSyncConfigured() || autoSyncRunning) return Promise.resolve(false);
+  autoSyncRunning = true;
+  var finish = function (ok) { autoSyncRunning = false; return ok; };
+  return driveFetchJson(driveApiUrl('read'), { method: 'GET' }).then(function (r) {
+    var known = String(localStorage.getItem('rec-driveRemoteAt') || '');
+    var cloudSame = !!(r && r.exists && r.updatedAt && String(r.updatedAt) === known);
+    if (r && r.exists && !cloudSame) {
+      /* A nuvem andou (outro aparelho): junta antes de subir. */
+      var data = r.data;
+      if (data && typeof data === 'object' && data.app === 'recibos-jp' && Array.isArray(data.items)) {
+        autoSyncApply(data.items);
+      }
+    }
+    return driveFetchJson(driveApiUrl('write'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(buildBackupPayload())
+    });
+  }).then(function (r) {
+    localStorage.setItem('rec-driveLastUp', String(Date.now()));
+    if (r && r.updatedAt) localStorage.setItem('rec-driveRemoteAt', String(r.updatedAt));
+    driveRenderSync();
+    driveHideNotice();
+    return finish(true);
+  }).catch(function () { return finish(false); });
+}
+
+function scheduleAutoSync() {
+  if (!autoSyncReady || autoSyncApplyingRemote || !autoSyncConfigured()) return;
+  if (autoSyncTimer) clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(function () {
+    autoSyncTimer = null;
+    autoSyncPush();
+  }, 4000);
+}
+
+/* Sobe já, se houver subida agendada (app indo pro fundo). */
+function flushAutoSync() {
+  if (!autoSyncTimer) return;
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = null;
+  autoSyncPush();
+}
+
+/* Abertura do app (e logo após salvar link+chave): baixa e junta,
+   e só então libera as subidas automáticas. */
+function autoSyncOnOpen() {
+  if (!autoSyncConfigured()) { autoSyncReady = true; return Promise.resolve(false); }
+  return autoSyncPull().then(function (changed) {
+    autoSyncReady = true;
+    return changed;
+  });
 }
 
 /* ============ Inicialização ============ */
@@ -3976,6 +4099,10 @@ function init() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }
+  /* v1.23: app indo pro fundo com subida agendada → sobe na hora. */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushAutoSync();
+  });
   /* v1.21: a leitura dos itens é assíncrona (IndexedDB, com a
      migração do localStorage quando é o caso); a tela inicial
      renderiza quando os dados chegam. */
@@ -3987,7 +4114,7 @@ function init() {
     if (needsMigration) saveItems(items); // grava place/branch/phone/photoAt derivados
     renderHome();
     showView('home');
-    driveCheckOnOpen();
+    autoSyncOnOpen();
     return items;
   });
 }
@@ -4026,6 +4153,10 @@ if (typeof module !== 'undefined' && module.exports) {
     dataUrlBytes: dataUrlBytes, encodeStoredPhoto: encodeStoredPhoto,
     getStorageMode: function () { return storageMode; },
     getSaveFailed: function () { return saveFailed; },
-    flushSaves: function () { return saveChain; }
+    flushSaves: function () { return saveChain; },
+    autoSyncPull: autoSyncPull, autoSyncPush: autoSyncPush,
+    flushAutoSync: flushAutoSync, scheduleAutoSync: scheduleAutoSync,
+    getAutoSyncReady: function () { return autoSyncReady; },
+    getItems: function () { return items; }
   };
 }
