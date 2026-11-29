@@ -1,4 +1,4 @@
-/* Meus Recibos JP — v1.21
+/* Meus Recibos JP — v1.22
    Tudo fica no aparelho (IndexedDB; até a v1.20 era localStorage,
    prefixo rec-). Nada é enviado a terceiros.
    A leitura de fotos (OCR) roda no aparelho com Tesseract.js (jpn).
@@ -170,8 +170,20 @@
    novo". E foto nova entra mais leve: até 1280px, JPEG a partir
    de 0,72, reencodando até mirar ≤ ~180 KB (fotos antigas não são
    tocadas nem reencodadas). Envelope da nuvem, merge por id,
-   trava de duplicados, totais e distribuição: intocados. */
-var APP_VERSION = '1.21';
+   trava de duplicados, totais e distribuição: intocados.
+   v1.22 (2026-11-29): botão "✨ Adicionar com IA" na tela Adicionar
+   (relato dele: "no modo adicionar sumiu" — depois de fotografar,
+   o app salvava sozinho via OCR e a tela de revisão, onde mora o
+   botão de IA do cadastro (v1.19), nem abria; o botão só era
+   alcançável editando item salvo ou no desvio de duplicado). O
+   botão novo abre a escolha da fonte (câmera ou galeria) e a foto
+   vai DIRETO pra ponte (callAiRead), sem OCR no aparelho: o
+   resultado abre a revisão pra conferir antes de salvar, com
+   pendingExtracted carregando o photoAt da leitura. Falha da
+   ponte/IA não perde a foto: avisa e cai pro OCR do aparelho,
+   como na v1.18. Botões antigos, trava de duplicado, totais e
+   armazenamento: intocados. */
+var APP_VERSION = '1.22';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -2047,6 +2059,9 @@ var viewMonth = null; // {y, m} m = 0..11
 var editingId = null;
 var pendingPhoto = null;
 var pendingPhotoAt = null; // data da foto do arquivo em leitura (EXIF)
+/* v1.22: true quando a próxima foto vem do "✨ Adicionar com IA" —
+   ela vai direto pra IA, sem passar pelo OCR do aparelho. */
+var aiAddMode = false;
 var pendingLink = '';
 /* v1.20: leitura que a trava de duplicado desviou pra revisão (foto
    → OCR → casou com item existente): guarda photoAt/ocrText/telefone/
@@ -3392,12 +3407,64 @@ function runOCR(dataUrl, ocrDataUrl) {
     });
   });
 }
+/* v1.22: primeira leitura DIRETO pela IA. A foto capturada/escolhida
+   no modo "✨ Adicionar com IA" vai pra ponte (callAiRead) e o
+   resultado abre a tela de revisão pra conferir antes de salvar —
+   nada é salvo sem revisão, como nas outras leituras por IA.
+   pendingExtracted guarda a leitura (openReview zera), pro item
+   nascer com o photoAt certo se ele salvar — mesmo padrão do desvio
+   da trava de duplicado (v1.20), inclusive a checagem de duplicado
+   do formulário. Falha da ponte/IA NÃO perde a foto: avisa e cai pra
+   leitura no aparelho (OCR), igual ao fallback da v1.18 no detalhe. */
+function runAiAdd(photo, file) {
+  var box = $('ocrBox');
+  var showStatus = function () {
+    if (box) box.classList.remove('hidden');
+    $('ocrStatus').textContent = '✨ Lendo com IA… pode demorar';
+    $('ocrBar').style.width = '40%';
+  };
+  var hideStatus = function () { if (box) box.classList.add('hidden'); };
+  var fallbackOcr = function (msg) {
+    hideStatus();
+    toast(msg);
+    makeOcrSource(file, function (ocrSrc) { runOCR(photo, ocrSrc); });
+  };
+  var c = driveConfig();
+  if (!c.url || !c.key) {
+    fallbackOcr('Pra ler com IA, configure a ponte da nuvem (tela Backup) — lendo no aparelho.');
+    return;
+  }
+  showStatus();
+  callAiRead(photo).then(function (leitura) {
+    hideStatus();
+    var data = aiReadingToFormData(leitura, null);
+    data.photoAt = pendingPhotoAt;
+    openReview(data, photo, '', null);
+    pendingExtracted = data; // openReview zera; a leitura é esta
+    checkDuplicateForm();
+    toast('Leitura por IA pronta — confira tudo antes de salvar.');
+  }).catch(function (err) {
+    var code = err && err.code;
+    if (code === 'sem_chave') fallbackOcr('A leitura por IA ainda não foi ativada na ponte — lendo no aparelho.');
+    else if (code === 'unauthorized') fallbackOcr('❌ A ponte recusou a chave (confira em Backup → Nuvem) — lendo no aparelho.');
+    else if (code === 'rede') fallbackOcr('Sem conexão com a ponte — lendo no aparelho.');
+    else fallbackOcr('A leitura por IA não respondeu — lendo no aparelho.');
+  });
+}
+
 function handlePhotoFile(file) {
   if (!file) return;
   /* EXIF primeiro: o downscale (canvas) apaga os metadados. */
   readPhotoAt(file, function (photoAt) {
     pendingPhotoAt = photoAt;
     downscaleImage(file, function (dataUrl) {
+      /* v1.22: vindo do "✨ Adicionar com IA", a foto vai direto pra
+         IA (sem OCR no aparelho) e abre a revisão. */
+      if (aiAddMode) {
+        aiAddMode = false;
+        runAiAdd(dataUrl, file);
+        return;
+      }
       /* v1.15: o OCR lê a cópia grande do arquivo original; o item
          guarda a foto de 1200px de sempre. */
       makeOcrSource(file, function (ocrSrc) { runOCR(dataUrl, ocrSrc); });
@@ -3715,8 +3782,31 @@ function bindEvents() {
     viewMonth.m++; if (viewMonth.m > 11) { viewMonth.m = 0; viewMonth.y++; } renderHome();
   };
 
-  $('btnCamera').onclick = function () { $('fileCamera').click(); };
-  $('btnGallery').onclick = function () { $('fileGallery').click(); };
+  $('btnCamera').onclick = function () { aiAddMode = false; $('fileCamera').click(); };
+  $('btnGallery').onclick = function () { aiAddMode = false; $('fileGallery').click(); };
+  /* v1.22: "✨ Adicionar com IA" abre a escolha da fonte da foto;
+     câmera/galeria da IA ligam o modo direto-pra-IA e reusam os
+     mesmos inputs de arquivo. Com guarda: HTML antigo em cache não
+     tem os botões e o resto do Adicionar segue funcionando. */
+  var btnAddAIEl = $('btnAddAI');
+  if (btnAddAIEl) btnAddAIEl.onclick = function () {
+    var aiBox = $('aiAddBox');
+    if (aiBox) aiBox.classList.toggle('hidden');
+  };
+  var btnCameraAIEl = $('btnCameraAI');
+  if (btnCameraAIEl) btnCameraAIEl.onclick = function () {
+    aiAddMode = true;
+    var aiBox = $('aiAddBox');
+    if (aiBox) aiBox.classList.add('hidden');
+    $('fileCamera').click();
+  };
+  var btnGalleryAIEl = $('btnGalleryAI');
+  if (btnGalleryAIEl) btnGalleryAIEl.onclick = function () {
+    aiAddMode = true;
+    var aiBox = $('aiAddBox');
+    if (aiBox) aiBox.classList.add('hidden');
+    $('fileGallery').click();
+  };
   $('fileCamera').onchange = function () { handlePhotoFile(this.files[0]); this.value = ''; };
   $('fileGallery').onchange = function () { handlePhotoFile(this.files[0]); this.value = ''; };
   $('btnManual').onclick = function () {
