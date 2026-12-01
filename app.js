@@ -1,4 +1,4 @@
-/* Meus Recibos JP — v1.23
+/* Meus Recibos JP — v1.24
    Tudo fica no aparelho (IndexedDB; até a v1.20 era localStorage,
    prefixo rec-). Nada é enviado a terceiros.
    A leitura de fotos (OCR) roda no aparelho com Tesseract.js (jpn).
@@ -196,8 +196,24 @@
    aparelho subiu algo, junta antes e posta o juntado — nunca um
    backup menor por cima de um maior. Sem ponte configurada ou sem
    rede, nada muda e nada trava. Botões manuais de subir/baixar
-   continuam onde estavam. */
-var APP_VERSION = '1.23';
+   continuam onde estavam.
+   v1.24 (2026-12-02): três frentes que já estavam devidas.
+   (1) Auditoria de UX: no detalhe, o "Excluir" sai do bloco dos
+   botões grandes e vira botão discreto (texto vermelho, sem a
+   classe big), separado por uma linha — ação destrutiva não pode
+   ter o mesmo peso visual do botão principal (a confirmação ao
+   excluir continua). (2) Botão "Exportar Excel (.xlsx)" na tela
+   Backup: gera a planilha NO APARELHO a partir dos itens do app
+   (planilhas "Lançamentos" e "Resumo mensal", valores como
+   números de verdade e totais que batem com a tela inicial),
+   sem biblioteca externa — ZIP gravado + XML, mesma abordagem
+   da Salro Central. (3) COR DO DINHEIRO (regra dele, 2026-11-28)
+   no cartão do total do mês: o total é dinheiro SAINDO, então
+   ganha o vermelho de saída (moneyClass com kind 'out', o mesmo
+   padrão da Central) — total e desdobramento; valores unitários
+   (histórico, detalhe) seguem na cor padrão, como a regra manda.
+   Auto-sync, leitura com IA e armazenamento: intocados. */
+var APP_VERSION = '1.24';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -228,6 +244,21 @@ function todayISO() {
 function fmtYen(n) {
   n = Math.round(Number(n) || 0);
   return '¥' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+/* Cor do dinheiro (regra dele, 2026-11-28 — o mesmo padrão da
+   Salro Central): negativo é SEMPRE vermelho ('mneg'); positivo
+   só é verde ('mpos') quando é total/saldo (kind 'total'); saída
+   (kind 'out': gasto, conta) é vermelha; qualquer outro positivo
+   (valor unitário, entrada) fica na cor padrão (classe vazia).
+   Zero e valor ausente/inválido: cor padrão. */
+function moneyClass(value, kind) {
+  if (value == null || !isFinite(Number(value))) return '';
+  var v = Number(value);
+  if (v < 0) return 'mneg';
+  if (v === 0) return '';
+  if (kind === 'total') return 'mpos';
+  if (kind === 'out') return 'mneg';
+  return '';
 }
 function fmtDateBR(iso) {
   if (!iso) return '—';
@@ -2154,13 +2185,18 @@ function renderHome() {
   var total = gastos + despesas;
 
   /* --- KPIs do mês --- */
-  $('monthTotal').textContent = fmtYen(total);
+  /* v1.24: cor do dinheiro — o total do mês é dinheiro SAINDO
+     (gastos + despesas), então ele e o desdobramento ganham o
+     vermelho de saída (kind 'out'), como na Salro Central. */
+  var mtEl = $('monthTotal');
+  mtEl.textContent = fmtYen(total);
+  mtEl.className = 'total-value ' + moneyClass(total, 'out');
   var mbEl = $('monthBreakdown');
   if (mbEl) {
     if (monthBills.length) {
       mbEl.innerHTML =
-        '<div class="total-break"><span>Gastos (recibos)</span><strong>' + fmtYen(gastos) + '</strong></div>' +
-        '<div class="total-break"><span>Despesas (contas)</span><strong>' + fmtYen(despesas) + '</strong></div>';
+        '<div class="total-break"><span>Gastos (recibos)</span><strong class="' + moneyClass(gastos, 'out') + '">' + fmtYen(gastos) + '</strong></div>' +
+        '<div class="total-break"><span>Despesas (contas)</span><strong class="' + moneyClass(despesas, 'out') + '">' + fmtYen(despesas) + '</strong></div>';
       mbEl.classList.remove('hidden');
     } else {
       mbEl.innerHTML = '';
@@ -3576,6 +3612,139 @@ function exportBackup() {
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   toast('Backup exportado ✔');
 }
+/* ============ Exportar Excel (.xlsx) — v1.24 ============
+   Regra dele (2026-11-29): todo app Salro ganha o botão
+   "Exportar Excel (.xlsx)", gerando a planilha NO APARELHO a
+   partir dos dados do próprio app, com números de verdade e
+   totais conferíveis. Aqui são duas planilhas:
+   - "Lançamentos": todos os itens, por data; a linha final soma
+     recibos + contas (promoção é vitrine, não é dinheiro gasto —
+     fica fora do total, como na tela inicial).
+   - "Resumo mensal": por mês, gastos (recibos, pela data) e
+     despesas (contas, pelo vencimento) — a MESMA regra do total
+     da tela inicial, então os números batem com o app.
+   buildXlsx monta o arquivo sem biblioteca: ZIP gravado (store)
+   + XML das planilhas, a mesma abordagem da Salro Central. */
+function excelSheets() {
+  var rows = [['Data', 'Tipo', 'Loja / conta', 'Categoria', 'Valor (¥)', 'Vencimento', 'Paga']];
+  var sorted = items.slice().sort(function (a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  });
+  var totalDinheiro = 0;
+  sorted.forEach(function (it) {
+    var amount = Number(it.amount) || 0;
+    if (it.type === 'recibo' || it.type === 'conta') totalDinheiro += amount;
+    rows.push([
+      it.date || '',
+      TYPES[it.type] || it.type || '',
+      it.store || '',
+      it.category || '',
+      amount,
+      it.type === 'conta' ? (it.dueDate || '') : (it.type === 'promocao' ? (it.validUntil || '') : ''),
+      it.type === 'conta' ? (it.paid ? 'sim' : 'não') : ''
+    ]);
+  });
+  if (sorted.length) rows.push(['Total — recibos + contas', '', '', '', totalDinheiro, '', '']);
+
+  var byMonth = {};
+  items.forEach(function (it) {
+    var key = null, campo = null;
+    if (it.type === 'recibo') { key = monthKeyOf(it.date); campo = 'gastos'; }
+    else if (it.type === 'conta') { key = monthKeyOf(it.dueDate || it.date); campo = 'despesas'; }
+    if (!key || !campo) return;
+    if (!byMonth[key]) byMonth[key] = { gastos: 0, despesas: 0 };
+    byMonth[key][campo] += Number(it.amount) || 0;
+  });
+  var mrows = [['Mês', 'Gastos — recibos (¥)', 'Despesas — contas (¥)', 'Total (¥)']];
+  var totG = 0, totD = 0;
+  Object.keys(byMonth).sort().forEach(function (key) {
+    var g = byMonth[key].gastos, d = byMonth[key].despesas;
+    totG += g; totD += d;
+    mrows.push([monthLabel(+(key.slice(0, 4)), +(key.slice(5, 7)) - 1), g, d, g + d]);
+  });
+  if (mrows.length > 1) mrows.push(['Total geral', totG, totD, totG + totD]);
+
+  return [
+    { name: 'Lançamentos', rows: rows },
+    { name: 'Resumo mensal', rows: mrows }
+  ];
+}
+function buildXlsx(sheets) {
+  function escX(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function colRef(i) {
+    var s = '', n = i + 1;
+    while (n > 0) { var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  function sheetXml(rows) {
+    var body = rows.map(function (row, ri) {
+      return '<row r="' + (ri + 1) + '">' + row.map(function (cell, ci) {
+        var ref = colRef(ci) + (ri + 1);
+        if (typeof cell === 'number' && isFinite(cell)) return '<c r="' + ref + '"><v>' + cell + '</v></c>';
+        if (cell === '' || cell == null) return '<c r="' + ref + '"/>';
+        return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + escX(cell) + '</t></is></c>';
+      }).join('') + '</row>';
+    }).join('');
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + body + '</sheetData></worksheet>';
+  }
+  var names = sheets.map(function (s, i) { return s.name || ('Planilha ' + (i + 1)); });
+  var files = [
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + names.map(function (n, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + names.map(function (n, i) { return '<sheet name="' + escX(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + names.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '</Relationships>' }
+  ];
+  sheets.forEach(function (s, i) { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s.rows || []) }); });
+  var enc = new TextEncoder();
+  if (!buildXlsx._crc) {
+    var t = [];
+    for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; }
+    buildXlsx._crc = t;
+  }
+  var crcTable = buildXlsx._crc;
+  function crc32(bytes) { var c = 0xFFFFFFFF; for (var i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function u16(v) { return [v & 0xFF, (v >>> 8) & 0xFF]; }
+  function u32(v) { return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
+  var chunks = [];
+  var central = [];
+  var offset = 0;
+  files.forEach(function (f) {
+    var nameB = enc.encode(f.name);
+    var dataB = enc.encode(f.data);
+    var crc = crc32(dataB);
+    var local = new Uint8Array([].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(dataB.length), u32(dataB.length), u16(nameB.length), u16(0)));
+    chunks.push(local, nameB, dataB);
+    central.push({ nameB: nameB, crc: crc, size: dataB.length, offset: offset });
+    offset += local.length + nameB.length + dataB.length;
+  });
+  var cdSize = 0;
+  central.forEach(function (cd) {
+    var rec = new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(cd.crc), u32(cd.size), u32(cd.size), u16(cd.nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(cd.offset)));
+    chunks.push(rec, cd.nameB);
+    cdSize += rec.length + cd.nameB.length;
+  });
+  chunks.push(new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(central.length), u16(central.length), u32(cdSize), u32(offset), u16(0))));
+  var totalLen = chunks.reduce(function (s, ch) { return s + ch.length; }, 0);
+  var out = new Uint8Array(totalLen);
+  var p = 0;
+  chunks.forEach(function (ch) { out.set(ch, p); p += ch.length; });
+  return out;
+}
+function exportExcel() {
+  var bytes = buildXlsx(excelSheets());
+  var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'recibos-jp-' + todayISO() + '.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  toast('Planilha exportada ✔');
+}
 /* Junta itens vindos de fora (arquivo importado ou nuvem) por id,
    sem apagar nada local. Mesma lógica para as duas origens. */
 function applyIncomingItems(incoming) {
@@ -4045,6 +4214,7 @@ function bindEvents() {
   if (btnReadAINewEl) btnReadAINewEl.onclick = function () { aiReadPendingPhoto(); };
 
   $('btnExport').onclick = exportBackup;
+  $('btnExportXlsx').onclick = exportExcel;
   $('btnImport').onclick = function () { $('fileImport').click(); };
   $('fileImport').onchange = function () { if (this.files[0]) importBackup(this.files[0]); this.value = ''; };
 

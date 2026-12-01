@@ -64,6 +64,19 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 /* v1.20: desdobramento do total do mês (gastos × despesas) */
 .total-break{display:flex; justify-content:space-between; font-size:14px; padding:3px 0; opacity:.92}
 .total-card .muted{color:rgba(247,243,234,.75)}
+/* Cor do dinheiro (v1.24; regra dele, 2026-11-28): negativo
+   vermelho; positivo verde SÓ em total/saldo; saída vermelha.
+   As classes vêm de moneyClass (app.js). No cartão do total
+   (fundo marinho), valem as variantes claras das mesmas cores,
+   como na Salro Central. */
+.mneg{color:var(--red)}
+.mpos{color:var(--green)}
+.total-card .mneg{color:#f87171}
+.total-card .mpos{color:#4ade80}
+/* Detalhe (v1.24): "Excluir" discreto, separado do bloco
+   principal — ação destrutiva não divide o palco com o botão
+   principal (auditoria de UX, item de hierarquia de botões). */
+.danger-zone{margin-top:22px; padding-top:14px; border-top:1px solid var(--line); text-align:center}
 .catbar{margin-bottom:10px}
 .catbar-top{display:flex; justify-content:space-between; font-size:14px; margin-bottom:4px}
 .catbar-track{height:10px; background:#eee7d6; border-radius:6px; overflow:hidden}
