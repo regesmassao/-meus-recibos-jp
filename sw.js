@@ -1,5 +1,5 @@
 /* Meus Recibos JP — service worker: network-first, offline fallback */
-const CACHE = 'recibos-jp-v1-23';
+const CACHE = 'recibos-jp-v1-24';
 const SHELL = [
   './',
   './index.html',
