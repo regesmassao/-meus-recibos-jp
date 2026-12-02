@@ -77,6 +77,37 @@
     <div class="app-version"></div>
   </section>
 
+  <!-- CUSTOS FIXOS × VARIÁVEIS -->
+  <section id="view-costs" class="view hidden">
+    <div class="monthnav">
+      <button id="costsPrev" type="button" aria-label="Mês anterior">◀</button>
+      <div id="costsMonthLabel" class="monthlabel">—</div>
+      <button id="costsNext" type="button" aria-label="Próximo mês">▶</button>
+    </div>
+
+    <div class="card total-card">
+      <div class="total-label">Total do mês</div>
+      <div id="costsTotal" class="total-value">¥0</div>
+      <div class="split2">
+        <div class="split-box"><div class="split-label">📄 Fixos (contas)</div><div id="costsFixed" class="split-value">¥0</div></div>
+        <div class="split-box"><div class="split-label">🧾 Variáveis (recibos)</div><div id="costsVar" class="split-value">¥0</div></div>
+      </div>
+      <p class="muted">Fixos são as contas do mês (aluguel, gás, luz, internet…), contadas pelo vencimento. Variáveis são os recibos do dia a dia. Os dois lados somam o total do mês.</p>
+    </div>
+
+    <div class="card">
+      <h2>📄 Custos fixos do mês</h2>
+      <div id="costsFixedList"></div>
+    </div>
+
+    <div class="card">
+      <h2>🧾 Custos variáveis do mês</h2>
+      <div id="costsVarList"></div>
+    </div>
+
+    <div class="app-version"></div>
+  </section>
+
   <!-- ADICIONAR -->
   <section id="view-add" class="view hidden">
     <div class="card">
@@ -296,6 +327,7 @@
   <button id="tabAdd" type="button" class="add">＋<span>Adicionar</span></button>
   <button id="tabPlaces" type="button">📍<span>Lugares</span></button>
   <button id="tabHistory" type="button">🗂️<span>Histórico</span></button>
+  <button id="tabCosts" type="button">📊<span>Custos</span></button>
 </nav>
 
 <!-- QR overlay -->
