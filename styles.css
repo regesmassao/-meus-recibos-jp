@@ -145,6 +145,10 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .kpi{flex:1; background:rgba(247,243,234,.12); border-radius:10px; padding:8px 6px; text-align:center}
 .kpi-value{font-size:19px; font-weight:800}
 .kpi-label{font-size:11px; opacity:.8}
+.split2{display:flex; gap:10px; margin-top:12px}
+.split-box{flex:1; background:rgba(247,243,234,.12); border-radius:10px; padding:10px 6px; text-align:center}
+.split-label{font-size:12px; opacity:.85}
+.split-value{font-size:21px; font-weight:800; margin-top:2px}
 .barbtn{
   display:block; width:100%; text-align:left; background:none; border:none;
   padding:2px 0; margin-bottom:10px; cursor:pointer; border-radius:8px;

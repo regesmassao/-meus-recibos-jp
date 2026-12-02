@@ -238,7 +238,7 @@
    tem prioridade (o push já junta a nuvem antes de postar, então
    puxar separado seria corrida à toa). Abertura fria, subida
    automática, botões manuais e visual: intocados. */
-var APP_VERSION = '1.26';
+var APP_VERSION = '1.27';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -2173,7 +2173,7 @@ function toast(msg) {
   toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3200);
 }
 function showView(name) {
-  ['home', 'add', 'review', 'history', 'detail', 'backup', 'places', 'place'].forEach(function (v) {
+  ['home', 'add', 'review', 'history', 'detail', 'backup', 'places', 'place', 'costs'].forEach(function (v) {
     $('view-' + v).classList.toggle('hidden', v !== name);
   });
   $('tabHome').classList.toggle('on', name === 'home');
@@ -2181,7 +2181,9 @@ function showView(name) {
   $('tabPlaces').classList.toggle('on',
     name === 'places' || name === 'place' || (name === 'detail' && detailReturn === 'place'));
   $('tabHistory').classList.toggle('on',
-    name === 'history' || (name === 'detail' && detailReturn !== 'place'));
+    name === 'history' || (name === 'detail' && detailReturn !== 'place' && detailReturn !== 'costs'));
+  $('tabCosts').classList.toggle('on',
+    name === 'costs' || (name === 'detail' && detailReturn === 'costs'));
   window.scrollTo(0, 0);
 }
 
@@ -2349,6 +2351,50 @@ function itemRow(it, badgeHtml) {
   return '<button type="button" class="item" data-open="' + esc(it.id) + '">' + thumb +
     '<div class="item-main"><div class="item-title">' + esc(it.store || TYPES[it.type]) + '</div>' +
     '<div class="item-sub">' + sub + '</div>' + (badgeHtml || '') + '</div>' + amount + '</button>';
+}
+
+/* ============ Custos fixos × variáveis (v1.27) ============
+   Aba aceita por ele em 2026-12-02: o mês lado a lado —
+   FIXOS = contas do mês (pelo vencimento, a mesma régua das
+   "despesas" da Início) e VARIÁVEIS = recibos do dia a dia
+   (pela data, os "gastos" da Início). Como a régua é a mesma
+   do renderHome, fixos + variáveis fecham EXATAMENTE com o
+   "Total do mês" da Início. Só entra o que já está lançado —
+   nada é estimado nem inventado. */
+function renderCosts() {
+  var key = monthKey(viewMonth.y, viewMonth.m);
+  $('costsMonthLabel').textContent = monthLabel(viewMonth.y, viewMonth.m);
+  var monthReceipts = items.filter(function (it) {
+    return it.type === 'recibo' && monthKeyOf(it.date) === key;
+  });
+  var monthBills = items.filter(function (it) {
+    return it.type === 'conta' && monthKeyOf(it.dueDate || it.date) === key;
+  });
+  var varTotal = monthReceipts.reduce(function (s, it) { return s + it.amount; }, 0);
+  var fixTotal = monthBills.reduce(function (s, it) { return s + it.amount; }, 0);
+  var total = fixTotal + varTotal;
+  var ctEl = $('costsTotal');
+  ctEl.textContent = fmtYen(total);
+  ctEl.className = 'total-value ' + moneyClass(total, 'out');
+  var cfEl = $('costsFixed');
+  cfEl.textContent = fmtYen(fixTotal);
+  cfEl.className = 'split-value ' + moneyClass(fixTotal, 'out');
+  var cvEl = $('costsVar');
+  cvEl.textContent = fmtYen(varTotal);
+  cvEl.className = 'split-value ' + moneyClass(varTotal, 'out');
+  var bills = monthBills.slice().sort(function (a, b) {
+    return String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date));
+  });
+  $('costsFixedList').innerHTML = bills.length ? bills.map(function (it) {
+    var badge = it.dueDate ? '<span class="badge">vence ' + fmtDateBR(it.dueDate) + '</span>' : '';
+    return itemRow(it, badge);
+  }).join('') : '<div class="empty">Nenhuma conta neste mês.</div>';
+  var recs = monthReceipts.slice().sort(function (a, b) {
+    return String(b.date).localeCompare(String(a.date));
+  });
+  $('costsVarList').innerHTML = recs.length ? recs.map(function (it) {
+    return itemRow(it);
+  }).join('') : '<div class="empty">Nenhum recibo neste mês.</div>';
 }
 
 /* ============ Histórico ============ */
@@ -4168,6 +4214,7 @@ function bindEvents() {
   $('tabAdd').onclick = function () { showView('add'); };
   $('tabPlaces').onclick = function () { renderPlaces(); showView('places'); };
   $('tabHistory').onclick = function () { detailReturn = 'history'; renderHistory(); showView('history'); };
+  $('tabCosts').onclick = function () { renderCosts(); showView('costs'); };
   $('btnBackup').onclick = function () { renderBackupInfo(); driveRenderSync(); showView('backup'); };
 
   $('monthPrev').onclick = function () {
@@ -4175,6 +4222,12 @@ function bindEvents() {
   };
   $('monthNext').onclick = function () {
     viewMonth.m++; if (viewMonth.m > 11) { viewMonth.m = 0; viewMonth.y++; } renderHome();
+  };
+  $('costsPrev').onclick = function () {
+    viewMonth.m--; if (viewMonth.m < 0) { viewMonth.m = 11; viewMonth.y--; } renderCosts();
+  };
+  $('costsNext').onclick = function () {
+    viewMonth.m++; if (viewMonth.m > 11) { viewMonth.m = 0; viewMonth.y++; } renderCosts();
   };
 
   $('btnCamera').onclick = function () { aiAddMode = false; $('fileCamera').click(); };
@@ -4271,7 +4324,8 @@ function bindEvents() {
     }
     var el = ev.target.closest('[data-open]');
     if (el) {
-      detailReturn = el.closest && el.closest('#view-place') ? 'place' : 'history';
+      detailReturn = el.closest && el.closest('#view-place') ? 'place'
+        : (el.closest && el.closest('#view-costs') ? 'costs' : 'history');
       renderDetail(el.getAttribute('data-open'));
     }
   });
@@ -4281,6 +4335,7 @@ function bindEvents() {
   };
   $('btnBackDetail').onclick = function () {
     if (detailReturn === 'place' && currentPlace) { renderPlaceDetail(currentPlace); return; }
+    if (detailReturn === 'costs') { renderCosts(); showView('costs'); return; }
     renderHistory(); showView('history');
   };
   $('btnEdit').onclick = function () {
