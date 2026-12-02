@@ -1,4 +1,4 @@
-/* Meus Recibos JP — v1.24
+/* Meus Recibos JP — v1.25
    Tudo fica no aparelho (IndexedDB; até a v1.20 era localStorage,
    prefixo rec-). Nada é enviado a terceiros.
    A leitura de fotos (OCR) roda no aparelho com Tesseract.js (jpn).
@@ -212,8 +212,23 @@
    ganha o vermelho de saída (moneyClass com kind 'out', o mesmo
    padrão da Central) — total e desdobramento; valores unitários
    (histórico, detalhe) seguem na cor padrão, como a regra manda.
-   Auto-sync, leitura com IA e armazenamento: intocados. */
-var APP_VERSION = '1.24';
+   Auto-sync, leitura com IA e armazenamento: intocados.
+   v1.25 (2026-12-02): conserto do auto-sync encalhado. BUG REAL:
+   ele lançou um item manual e o backup não subiu sozinho (a nuvem
+   ficou com o updatedAt do dia anterior e a Gislaine não recebeu).
+   A cadeia da v1.23 estava certa, mas era frágil: se a subida
+   agendada morria no meio (o iOS suspende o PWA e mata o fetch
+   quando ele troca de app; TODA falha era engolida em silêncio),
+   nada tentava de novo — não havia marca de pendência e a abertura
+   do app só BAIXAVA, nunca empurrava o que só existia naquele
+   aparelho. Correção, na especificação dele ("quando reconhecer
+   que teve alteração no histórico, subir novo backup"): toda
+   gravação local marca a pendência persistente rec-driveDirty;
+   subida confirmada (automática ou manual) limpa a marca; juntar
+   a nuvem NÃO marca; abertura e volta ao app com marca agendam a
+   subida; falha de subida agenda nova tentativa (até 5, a cada
+   20s). Botões manuais e visual: intocados. */
+var APP_VERSION = '1.25';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -1907,6 +1922,11 @@ function saveItems(arr) {
      protege sozinha: sem ponte, antes do sync de abertura ou
      enquanto aplica a nuvem, ela não faz nada). */
   scheduleAutoSync();
+  /* v1.25: gravação LOCAL de verdade marca a pendência persistente
+     de subida — é ela que garante o backup mesmo se a tentativa da
+     hora morrer no meio. Gravação aplicando a nuvem não marca:
+     aquele conteúdo já está na nuvem. */
+  if (!autoSyncApplyingRemote) markDriveDirty();
   if (storageMode !== 'idb') {
     try {
       lsSaveItems(target);
@@ -3750,7 +3770,11 @@ function exportExcel() {
 function applyIncomingItems(incoming) {
   var res = mergeImport(items, incoming);
   items = res.items;
-  saveItems(items);
+  /* Aplicar a nuvem não é mudança local: grava sem marcar a
+     pendência de subida (v1.25) e sem agendar subida por isso. */
+  var wasApplying = autoSyncApplyingRemote;
+  autoSyncApplyingRemote = true;
+  try { saveItems(items); } finally { autoSyncApplyingRemote = wasApplying; }
   renderBackupInfo();
   return res;
 }
@@ -3762,6 +3786,10 @@ function importBackup(file) {
       var incoming = Array.isArray(parsed) ? parsed : parsed.items;
       if (!Array.isArray(incoming)) throw new Error('formato');
       var res = applyIncomingItems(incoming);
+      /* Importar arquivo É mudança local (v1.25): marca a pendência
+         e agenda a subida, como qualquer lançamento. */
+      markDriveDirty();
+      scheduleAutoSync();
       toast('Importado: ' + res.added + ' novo(s), ' + res.updated + ' atualizado(s). Nada foi apagado.');
     } catch (e) {
       toast('Arquivo inválido. Nenhum dado foi alterado.');
@@ -3887,6 +3915,7 @@ function driveUpload() {
   }).then(function (r) {
     localStorage.setItem('rec-driveLastUp', String(Date.now()));
     if (r.updatedAt) localStorage.setItem('rec-driveRemoteAt', String(r.updatedAt));
+    clearDriveDirty(); /* v1.25: envio manual confirmado quita a pendência */
     driveSetStatus('✔️ Backup enviado pra nuvem com ' + items.length + (items.length === 1 ? ' item.' : ' itens.'));
     toast('Backup enviado pra nuvem ✔');
     driveRenderSync();
@@ -3967,6 +3996,32 @@ var autoSyncApplyingRemote = false; // true enquanto aplica a nuvem
 var autoSyncRunning = false;
 var autoSyncTimer = null;
 
+/* ============ Pendência de subida (v1.25) ============
+   Marca persistente de "este aparelho tem alteração que a nuvem
+   ainda não tem". É a rede de segurança do auto-sync: a subida
+   agendada pode morrer no meio (iOS suspendendo o app, rede
+   caindo) e a falha é silenciosa de propósito — mas a MARCA fica,
+   e abertura/volta ao app/nova tentativa usam a marca pra subir
+   o que faltou. Sem marca, a abertura continua só baixando. */
+function markDriveDirty() {
+  try { localStorage.setItem('rec-driveDirty', '1'); } catch (e) {}
+}
+function clearDriveDirty() {
+  try { localStorage.removeItem('rec-driveDirty'); } catch (e) {}
+}
+function driveIsDirty() {
+  try { return !!localStorage.getItem('rec-driveDirty'); } catch (e) { return false; }
+}
+var autoSyncRetryTimer = null;
+var autoSyncRetryCount = 0;
+function scheduleAutoSyncRetry() {
+  if (autoSyncRetryTimer || autoSyncRetryCount >= 5) return;
+  autoSyncRetryTimer = setTimeout(function () {
+    autoSyncRetryTimer = null;
+    if (driveIsDirty() && autoSyncReady && autoSyncConfigured()) autoSyncPush();
+  }, 20000);
+}
+
 function autoSyncConfigured() {
   var c = driveConfig();
   return !!(c.url && c.key);
@@ -4001,6 +4056,7 @@ function autoSyncPush() {
   if (!autoSyncConfigured() || autoSyncRunning) return Promise.resolve(false);
   autoSyncRunning = true;
   var finish = function (ok) { autoSyncRunning = false; return ok; };
+  var sentDigest = '';
   return driveFetchJson(driveApiUrl('read'), { method: 'GET' }).then(function (r) {
     var known = String(localStorage.getItem('rec-driveRemoteAt') || '');
     var cloudSame = !!(r && r.exists && r.updatedAt && String(r.updatedAt) === known);
@@ -4011,6 +4067,7 @@ function autoSyncPush() {
         autoSyncApply(data.items);
       }
     }
+    sentDigest = JSON.stringify(itemsDigest(items));
     return driveFetchJson(driveApiUrl('write'), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -4019,10 +4076,22 @@ function autoSyncPush() {
   }).then(function (r) {
     localStorage.setItem('rec-driveLastUp', String(Date.now()));
     if (r && r.updatedAt) localStorage.setItem('rec-driveRemoteAt', String(r.updatedAt));
+    autoSyncRetryCount = 0;
+    /* v1.25: quita a pendência só se o que subiu é o estado atual;
+       se algo mudou DURANTE a subida, agenda outra em seguida. */
+    if (JSON.stringify(itemsDigest(items)) === sentDigest) clearDriveDirty();
+    else scheduleAutoSync();
     driveRenderSync();
     driveHideNotice();
     return finish(true);
-  }).catch(function () { return finish(false); });
+  }).catch(function () {
+    /* v1.25: falhar não é mais o fim da linha — a pendência segue
+       marcada e uma nova tentativa é agendada (a abertura e a
+       volta ao app também tentam de novo enquanto a marca existir). */
+    autoSyncRetryCount++;
+    scheduleAutoSyncRetry();
+    return finish(false);
+  });
 }
 
 function scheduleAutoSync() {
@@ -4048,6 +4117,10 @@ function autoSyncOnOpen() {
   if (!autoSyncConfigured()) { autoSyncReady = true; return Promise.resolve(false); }
   return autoSyncPull().then(function (changed) {
     autoSyncReady = true;
+    /* v1.25: a abertura também EMPURRA o que só existe neste
+       aparelho (pendência marcada por uma subida interrompida) —
+       antes ela só baixava, e a mudança encalhava pra sempre. */
+    if (driveIsDirty()) scheduleAutoSync();
     return changed;
   });
 }
@@ -4272,6 +4345,8 @@ function init() {
   /* v1.23: app indo pro fundo com subida agendada → sobe na hora. */
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flushAutoSync();
+    /* v1.25: voltou ao app com pendência de subida → tenta de novo. */
+    else if (driveIsDirty()) scheduleAutoSync();
   });
   /* v1.21: a leitura dos itens é assíncrona (IndexedDB, com a
      migração do localStorage quando é o caso); a tela inicial
@@ -4326,6 +4401,8 @@ if (typeof module !== 'undefined' && module.exports) {
     flushSaves: function () { return saveChain; },
     autoSyncPull: autoSyncPull, autoSyncPush: autoSyncPush,
     flushAutoSync: flushAutoSync, scheduleAutoSync: scheduleAutoSync,
+    markDriveDirty: markDriveDirty, clearDriveDirty: clearDriveDirty,
+    driveIsDirty: driveIsDirty,
     getAutoSyncReady: function () { return autoSyncReady; },
     getItems: function () { return items; }
   };
