@@ -227,8 +227,18 @@
    subida confirmada (automática ou manual) limpa a marca; juntar
    a nuvem NÃO marca; abertura e volta ao app com marca agendam a
    subida; falha de subida agenda nova tentativa (até 5, a cada
-   20s). Botões manuais e visual: intocados. */
-var APP_VERSION = '1.25';
+   20s). Botões manuais e visual: intocados.
+   v1.26 (2026-12-02): a VOLTA ao app também PUXA. Confirmado no
+   aparelho: a Gislaine precisou FECHAR e reabrir o app pra receber
+   os lançamentos dele, porque a puxada só acontecia na abertura
+   fria — trocar de app e voltar não baixava nada. Agora, ao voltar
+   (visibilitychange → visible e focus da janela, mesmo padrão da
+   Salro Central v2.7.0), sem pendência de subida, o app puxa e
+   junta a nuvem — no máximo 1× por minuto. Com pendência, a subida
+   tem prioridade (o push já junta a nuvem antes de postar, então
+   puxar separado seria corrida à toa). Abertura fria, subida
+   automática, botões manuais e visual: intocados. */
+var APP_VERSION = '1.26';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -3995,6 +4005,7 @@ var autoSyncReady = false;      // true depois do sync de abertura
 var autoSyncApplyingRemote = false; // true enquanto aplica a nuvem
 var autoSyncRunning = false;
 var autoSyncTimer = null;
+var autoSyncLastPullAt = 0;     // v1.26: última puxada (throttle da volta)
 
 /* ============ Pendência de subida (v1.25) ============
    Marca persistente de "este aparelho tem alteração que a nuvem
@@ -4037,6 +4048,7 @@ function autoSyncApply(itemsIn) {
 /* Baixa e junta. Resolve true se algo entrou/atualizou. Silencioso. */
 function autoSyncPull() {
   if (!autoSyncConfigured()) return Promise.resolve(false);
+  autoSyncLastPullAt = Date.now(); /* v1.26: carimba pra volta não repetir */
   return driveFetchJson(driveApiUrl('read'), { method: 'GET' }).then(function (r) {
     if (!r.exists || !r.data) return false;
     var data = r.data;
@@ -4123,6 +4135,24 @@ function autoSyncOnOpen() {
     if (driveIsDirty()) scheduleAutoSync();
     return changed;
   });
+}
+
+/* Volta ao app (v1.26): trocar de app e voltar também sincroniza —
+   antes só a abertura fria puxava, e quem deixava o app aberto no
+   fundo não recebia o que o outro aparelho subiu (a Gislaine
+   precisou fechar e reabrir pra ver os lançamentos). Regras:
+   - pendência de subida tem PRIORIDADE: o push já relê e junta a
+     nuvem antes de postar, então puxar separado seria corrida;
+   - push em voo idem (ele já relê a nuvem) — não puxa por cima;
+   - sem pendência, puxa e junta — no máximo 1× por minuto
+     (qualquer puxada carimba autoSyncLastPullAt, inclusive a da
+     abertura). Mesmo padrão da Salro Central v2.7.0. */
+function autoSyncOnReturn() {
+  if (!autoSyncReady || autoSyncApplyingRemote || !autoSyncConfigured()) return;
+  if (driveIsDirty()) { scheduleAutoSync(); return; }
+  if (autoSyncRunning) return;
+  if (Date.now() - autoSyncLastPullAt < 60000) return;
+  autoSyncPull();
 }
 
 /* ============ Inicialização ============ */
@@ -4345,9 +4375,14 @@ function init() {
   /* v1.23: app indo pro fundo com subida agendada → sobe na hora. */
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flushAutoSync();
-    /* v1.25: voltou ao app com pendência de subida → tenta de novo. */
-    else if (driveIsDirty()) scheduleAutoSync();
+    /* v1.25: voltou ao app com pendência de subida → tenta de novo.
+       v1.26: sem pendência, a volta também puxa o que outro
+       aparelho subiu (autoSyncOnReturn cuida das duas coisas). */
+    else autoSyncOnReturn();
   });
+  /* v1.26: foco da janela também conta como volta ao app
+     (mesmo padrão da Central; o throttle evita puxada dupla). */
+  window.addEventListener('focus', autoSyncOnReturn);
   /* v1.21: a leitura dos itens é assíncrona (IndexedDB, com a
      migração do localStorage quando é o caso); a tela inicial
      renderiza quando os dados chegam. */
@@ -4400,6 +4435,7 @@ if (typeof module !== 'undefined' && module.exports) {
     getSaveFailed: function () { return saveFailed; },
     flushSaves: function () { return saveChain; },
     autoSyncPull: autoSyncPull, autoSyncPush: autoSyncPush,
+    autoSyncOnReturn: autoSyncOnReturn,
     flushAutoSync: flushAutoSync, scheduleAutoSync: scheduleAutoSync,
     markDriveDirty: markDriveDirty, clearDriveDirty: clearDriveDirty,
     driveIsDirty: driveIsDirty,

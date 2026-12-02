@@ -89,3 +89,29 @@ Ele viu o checklist, pagou o boleto da Grão pelo app do banco e pensou: compart
   fixture real `fixture-recibos-nuvem-real-2026-12-02.json`, encalhe →
   reabertura, abertura sem mudança não sobe nada, retry automático).
   Harness de extração: 166 PASS, 3 FAIL pré-existentes (os mesmos).
+
+## v1.26 (2026-12-02) — a volta ao app também puxa
+
+- **Pedido confirmado no aparelho:** a Gislaine precisou FECHAR e reabrir
+  o Recibos pra receber os lançamentos dele (¥321 encalhado da v1.24 e
+  ¥777) — a puxada só acontecia na abertura fria; trocar de app e voltar
+  não baixava nada. A subida (v1.25) estava ok: conferido na nuvem, os
+  dois itens subiram sozinhos às 12:43.
+- **Correção (mesmo padrão da Salro Central v2.7.0):** nova
+  `autoSyncOnReturn()`, chamada em `visibilitychange → visible` e no
+  `focus` da janela:
+  - com pendência de subida (`rec-driveDirty`), a SUBIDA tem prioridade
+    (agenda o push, que já relê e junta a nuvem antes de postar) — nada
+    de puxada separada, sem corrida; push em voo também bloqueia a
+    puxada (ele já relê a nuvem);
+  - sem pendência, roda a puxada existente (`autoSyncPull`), no máximo
+    1× por minuto: `autoSyncLastPullAt` é carimbado em TODA puxada
+    (inclusive a da abertura fria, que não mudou de comportamento).
+  - Botões manuais e visual: intocados; nenhum elemento novo na tela.
+- **Testes:** `domtest/test-recibos-v126.cjs` — **76/76** (os 61 da
+  v1.25 com o pin atualizado + 15 novos com eventos reais: volta puxa
+  item novo sem fechar; duas voltas em 1 min = 1 puxada só, e passado
+  1 min puxa de novo; volta com pendência sobe em vez de puxar — write
+  único com o item local + o remoto juntado). Suíte v125 mantida verde
+  (61/61, só o pin). Harness de extração: 166 PASS, 3 FAIL
+  pré-existentes, inalterados.
