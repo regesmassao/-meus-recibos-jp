@@ -1,6 +1,6 @@
 :root{
   --navy:#1b2a4a; --navy2:#24365e; --cream:#f7f3ea; --paper:#fffdf7;
-  --ink:#1c2333; --muted:#6b7280; --line:#e3ddcf; --accent:#c9a227;
+  --ink:#1c2333; --muted:#6b7280; --line:#e3ddcf; --accent:#B45309;
   --red:#c0392b; --green:#1e7d4f; --radius:14px;
 }
 *{box-sizing:border-box}
@@ -9,6 +9,9 @@ body{
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif;
   background:var(--cream); color:var(--ink);
   padding-bottom:84px;
+  /* v1.28 (Apple Design R3): respiro pros textos — nomes de loja
+     em japonês pedem leading maior que o padrão do navegador. */
+  line-height:1.5;
 }
 .topbar{
   position:sticky; top:0; z-index:20;
@@ -60,7 +63,7 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .monthlabel{font-weight:700; font-size:17px; text-transform:capitalize}
 .total-card{background:var(--navy); color:var(--cream); border-color:var(--navy)}
 .total-label{font-size:13px; opacity:.8}
-.total-value{font-size:34px; font-weight:800; margin:4px 0}
+.total-value{font-size:34px; font-weight:800; margin:4px 0; letter-spacing:-0.01em}
 /* v1.20: desdobramento do total do mês (gastos × despesas) */
 .total-break{display:flex; justify-content:space-between; font-size:14px; padding:3px 0; opacity:.92}
 .total-card .muted{color:rgba(247,243,234,.75)}
@@ -180,4 +183,29 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
   white-space:pre-wrap; word-break:break-all; font-size:11px; line-height:1.5;
   background:rgba(127,127,127,.08); border:1px solid var(--line); border-radius:8px;
   padding:8px; max-height:260px; overflow:auto; margin:6px 0 0;
+}
+/* v1.28 — acabamento (paleta Salro + auditoria Apple Design):
+   - o acento virou Ocre Papel #B45309 (variável --accent, no :root);
+     dinheiro NÃO usa essa variável (cores de dinheiro são
+     --red/--green e as classes de moneyClass) — a regra "acento
+     nunca pinta dinheiro" segue estruturalmente garantida.
+   - R1: resposta ao toque (:active) em botões, abas e na linha de
+     recibo (.item, o elemento mais tocado do app).
+   - R2: transições modeladas na Salro Central (fadeUp 180ms) nas
+     telas, fade + escala sutil na caixa do overlay, fade no toast,
+     e o bloco prefers-reduced-motion que o app não tinha. */
+button, .tabbar button, .item{transition:background-color .1s ease, transform .1s ease}
+button:active{background:#f3eddc}
+.tabbar button:active{background:rgba(247,243,234,.14)}
+.item:active{background:#f3eddc; transform:scale(.98)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+.view:not(.hidden){animation:fadeUp .18s ease}
+.overlay{animation:fadeIn .18s ease}
+.overlay-box{animation:popIn .18s ease}
+.toast{animation:fadeIn .18s ease}
+@media (prefers-reduced-motion: reduce){
+  .view:not(.hidden), .overlay, .overlay-box, .toast{animation:none}
+  button, .tabbar button, .item, .progress>div{transition:none}
 }
