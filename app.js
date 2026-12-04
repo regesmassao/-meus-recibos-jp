@@ -1,4 +1,4 @@
-/* Meus Recibos JP — v1.25
+/* Meus Recibos JP — v1.28
    Tudo fica no aparelho (IndexedDB; até a v1.20 era localStorage,
    prefixo rec-). Nada é enviado a terceiros.
    A leitura de fotos (OCR) roda no aparelho com Tesseract.js (jpn).
@@ -237,8 +237,40 @@
    junta a nuvem — no máximo 1× por minuto. Com pendência, a subida
    tem prioridade (o push já junta a nuvem antes de postar, então
    puxar separado seria corrida à toa). Abertura fria, subida
-   automática, botões manuais e visual: intocados. */
-var APP_VERSION = '1.27';
+   automática, botões manuais e visual: intocados.
+   v1.27 (2026-12-02): aba Custos (fixos × variáveis) — mesma
+   régua da Início, os dois lados somando o total do mês.
+   v1.28 (2026-12-05): o pacote aprovado por ele (estudo em
+   estudo-v1.28.md; decisões D1–D8, todas como recomendado):
+   (1) CARIMBO DE ORIGEM por aparelho — campo `origin` na lista
+   branca; item novo (formulário e foto/QR/IA) nasce com o nome
+   deste aparelho (rec-deviceName, só no aparelho); edição
+   preserva; etiqueta discreta no histórico e "Lançado por" no
+   detalhe; sem nome configurado, nasce sem carimbo (D1).
+   (2) PROPAGAÇÃO DE EXCLUSÕES por lápides (tombstones): o
+   envelope ganha `deleted: [{id, at}]`; excluir grava a lápide
+   na mesma gravação; TODA junção (nuvem, arquivo, pré-subida)
+   une as lápides, remove os lapidados e filtra os recebidos —
+   excluir num aparelho some no outro e backup velho não
+   ressuscita. Teto de 1.000 lápides, sem poda por idade (D6).
+   A ponte não muda (o envelope é JSON opaco pra ela).
+   (3) CONFIGURAÇÕES (botão "⚙️ Ajustes" no topo, D5): modo de
+   uso família × individual (ideia da Gislaine) — filtro de
+   LEITURA por aparelho (visibleItems) em Início/Histórico/
+   Custos/Lugares; item antigo sem origin aparece nos dois
+   modos (D2); instalação existente entra em família em
+   silêncio e a pergunta de primeira abertura só aparece sem
+   itens E sem ponte (D7); exportações levam TUDO, fora do
+   filtro (D8). (4) FICHA COMPLETA nas Configurações — uma por
+   aparelho (D4), só neste aparelho (D3): nome, endereço
+   japonês em partes, telefone, e-mail; cada campo com botão
+   de copiar + endereço completo montado na ordem japonesa.
+   (5) VISUAL: acento Ocre Papel #B45309 (paleta Salro — só a
+   variável --accent; dinheiro não usa essa variável),
+   resposta ao toque (:active), transições fadeUp modeladas
+   na Salro Central com prefers-reduced-motion, tipografia
+   (line-height 1.5, tracking do total). */
+var APP_VERSION = '1.28';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -1882,6 +1914,84 @@ function itemsDigest(arr) {
   return { count: (arr || []).length, sum: sum, photoChars: photoChars };
 }
 
+/* ============ Lápides de exclusão (tombstones, v1.28) ============
+   A correção do defeito real de 2026-12-02: a puxada era união
+   por id e nunca removia — excluir num aparelho não sumia no
+   outro, e uma subida do aparelho atrasado podia RESSUSCITAR o
+   item na nuvem. Desenho: cada exclusão deixa uma lápide
+   {id, at}; o envelope da nuvem carrega a lista em `deleted`
+   (a ponte guarda o JSON opaco — não precisa mudar); e TODA
+   junção obedece à ordem: (1) une as lápides, (2) remove os
+   itens lapidados, (3) junta os itens recebidos filtrando os
+   lapidados. Lápide vence presença de item — é isso que impede
+   a ressurreição por backup velho ou nuvem atrasada, nos dois
+   sentidos da corrida. O `at` NÃO decide correção (a união é
+   por id); serve só ao teto. Teto de 1.000 lápides mais
+   recentes, sem poda por idade (D6: poda reabriria a porta da
+   ressurreição via backup muito antigo).
+   Persistência: ao lado dos itens — chave 'deleted' no
+   IndexedDB, 'rec-deleted' no fallback localStorage. Não é
+   config de aparelho: é dado, e sobrevive igual aos itens. */
+var IDB_DELETED_KEY = 'deleted';
+var LS_DELETED_KEY = 'rec-deleted';
+var TOMBSTONE_CAP = 1000;
+var tombstones = [];
+function sanitizeTombstones(raw) {
+  if (!Array.isArray(raw)) return [];
+  var byId = {};
+  raw.forEach(function (t) {
+    if (!t || typeof t !== 'object' || !t.id) return;
+    var id = String(t.id);
+    var at = Number(t.at) || 0;
+    if (!byId[id] || at > byId[id].at) byId[id] = { id: id, at: at };
+  });
+  var out = Object.keys(byId).map(function (k) { return byId[k]; });
+  out.sort(function (a, b) { return b.at - a.at; });
+  return out.slice(0, TOMBSTONE_CAP);
+}
+function lsLoadDeleted() {
+  try {
+    var arr = JSON.parse(localStorage.getItem(LS_DELETED_KEY) || 'null');
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function loadTombstones() {
+  if (storageMode === 'idb') {
+    return idbGet(IDB_DELETED_KEY).then(function (v) {
+      tombstones = sanitizeTombstones(v);
+      /* Aparelho que já estava no IndexedDB mas sem a chave das
+         lápides (pré-v1.28) pode tê-las no localStorage: herda. */
+      if (!tombstones.length) tombstones = sanitizeTombstones(lsLoadDeleted());
+    });
+  }
+  tombstones = sanitizeTombstones(lsLoadDeleted());
+  return Promise.resolve();
+}
+/* União por id; em conflito vale o `at` maior. Devolve true se
+   a lista mudou. */
+function mergeTombstones(incoming) {
+  var before = tombstones.map(function (t) { return t.id + '@' + t.at; }).join('|');
+  tombstones = sanitizeTombstones(tombstones.concat(Array.isArray(incoming) ? incoming : []));
+  var after = tombstones.map(function (t) { return t.id + '@' + t.at; }).join('|');
+  return before !== after;
+}
+function addTombstone(id) {
+  if (!id) return;
+  mergeTombstones([{ id: String(id), at: Date.now() }]);
+}
+function isTombstoned(id) {
+  for (var i = 0; i < tombstones.length; i++) if (tombstones[i].id === id) return true;
+  return false;
+}
+function getTombstones() { return tombstones; }
+/* Impressão digital do estado sincronizável (itens + lápides) —
+   usada pela subida pra saber se o que subiu é o estado atual. */
+function stateDigest() {
+  var d = itemsDigest(items);
+  var ids = tombstones.map(function (t) { return t.id; }).sort().join(',');
+  return d.count + '/' + d.sum + '/' + d.photoChars + '/' + ids;
+}
+
 function bootStorage() {
   if (storageBootPromise) return storageBootPromise;
   storageBootPromise = idbGet(IDB_ITEMS_KEY).then(function (fromIdb) {
@@ -1916,6 +2026,10 @@ function bootStorage() {
       storageMode = 'ls'; /* gravação falhou: nada apagado */
       return fromLs;
     });
+  }).then(function (loadedItems) {
+    /* v1.28: as lápides de exclusão carregam junto, da mesma
+       fonte que os itens acabaram de vir. */
+    return loadTombstones().then(function () { return loadedItems; });
   });
   return storageBootPromise;
 }
@@ -1940,6 +2054,8 @@ function saveItems(arr) {
   if (storageMode !== 'idb') {
     try {
       lsSaveItems(target);
+      /* v1.28: as lápides gravam na mesma gravação dos itens. */
+      try { localStorage.setItem(LS_DELETED_KEY, JSON.stringify(tombstones)); } catch (e) {}
       if (saveFailed) { saveFailed = false; hideSaveWarn(); }
     } catch (e) {
       saveFailed = true;
@@ -1947,7 +2063,12 @@ function saveItems(arr) {
     }
     return saveChain;
   }
-  function write() { return idbPut(IDB_ITEMS_KEY, target); }
+  function write() {
+    /* v1.28: itens e lápides na mesma escrita serializada. */
+    return idbPut(IDB_ITEMS_KEY, target).then(function () {
+      return idbPut(IDB_DELETED_KEY, tombstones);
+    });
+  }
   var run = saveChain.then(write, write);
   saveChain = run.then(function () {
     if (saveFailed) { saveFailed = false; hideSaveWarn(); }
@@ -2046,9 +2167,94 @@ function sanitizeItem(raw) {
        futura ser investigável sem simular o aparelho. Item antigo
        ou vindo de QR/formulário fica ''. */
     ocrText: typeof raw.ocrText === 'string' ? raw.ocrText.slice(0, 6000) : '',
+    /* v1.28: carimbo de origem — em que aparelho/pessoa o item
+       nasceu (ex.: "Reges · iPhone", ou "Muse" quando o
+       lançamento veio pela ponte). A lista branca só PRESERVA;
+       quem carimba é a criação local (deviceName). Item antigo
+       fica '' e não mostra etiqueta nenhuma (D1). */
+    origin: typeof raw.origin === 'string' ? raw.origin.slice(0, 60) : '',
     createdAt: createdAt
   };
 }
+/* ============ Origem, modo de uso e ficha (v1.28) ============
+   Configurações DESTE aparelho: vivem no localStorage (prefixo
+   rec-), nunca entram no backup/envelope — como o link/chave da
+   nuvem. O que viaja é só o carimbo já gravado em cada item. */
+function deviceName() {
+  try { return String(localStorage.getItem('rec-deviceName') || '').trim().slice(0, 60); }
+  catch (e) { return ''; }
+}
+/* Modo de uso: 'familia' (padrão, comportamento de sempre) ou
+   'individual' (filtro de leitura por aparelho). Sem a chave,
+   vale família — a resolução da primeira abertura mora no init. */
+function appMode() {
+  try { return localStorage.getItem('rec-mode') === 'individual' ? 'individual' : 'familia'; }
+  catch (e) { return 'familia'; }
+}
+/* O filtro ÚNICO do modo individual (D2): item sem origin (a
+   base antiga, de antes da identificação) aparece nos dois
+   modos; com origin, só aparece no aparelho de mesmo nome.
+   Início, Histórico, Custos e Lugares leem por aqui — nada de
+   filtrar na mão em cada tela, senão os totais divergem.
+   Backup e exportações NÃO usam o filtro (D8: levam tudo). */
+function visibleItems() {
+  if (appMode() !== 'individual') return items;
+  var me = deviceName();
+  return items.filter(function (it) {
+    return !it.origin || (me !== '' && it.origin === me);
+  });
+}
+/* Ficha completa (D3/D4): uma por aparelho, só neste aparelho
+   (rec-profile) — dado pessoal sensível não viaja na nuvem. */
+var PROFILE_FIELDS = ['name', 'zip', 'pref', 'city', 'district', 'street', 'building', 'phone', 'email'];
+function loadProfile() {
+  try {
+    var raw = JSON.parse(localStorage.getItem('rec-profile') || 'null');
+    var p = {};
+    PROFILE_FIELDS.forEach(function (f) { p[f] = raw && typeof raw[f] === 'string' ? raw[f] : ''; });
+    return p;
+  } catch (e) {
+    var p2 = {};
+    PROFILE_FIELDS.forEach(function (f) { p2[f] = ''; });
+    return p2;
+  }
+}
+function saveProfile(p) {
+  var clean = {};
+  PROFILE_FIELDS.forEach(function (f) { clean[f] = String((p && p[f]) || '').trim(); });
+  try { localStorage.setItem('rec-profile', JSON.stringify(clean)); } catch (e) {}
+  return clean;
+}
+/* Endereço completo na ordem japonesa: 〒CEP província+cidade+
+   bairro+rua/número prédio/apto — pronto pra colar em formulário. */
+function profileAddress(p) {
+  var prof = p || loadProfile();
+  var main = [prof.pref, prof.city, prof.district, prof.street]
+    .filter(function (s) { return s && String(s).trim(); }).join('');
+  var out = (prof.zip ? '〒' + prof.zip + ' ' : '') + main +
+    (prof.building ? (main ? ' ' : '') + prof.building : '');
+  return out.trim();
+}
+/* Cópia com um toque (o mesmo mecanismo do Salro Link: clipboard
+   moderno com fallback pro Safari antigo). */
+function copyTextGeneric(text, okMsg) {
+  if (!text) { toast('Nada pra copiar aqui.'); return; }
+  var done = function () { toast(okMsg || 'Copiado ✔'); };
+  var fallback = function () {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); }
+    catch (e) { toast('Não consegui copiar. Tente de novo.'); }
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else fallback();
+}
+
 function mergeImport(existing, incoming) {
   var byId = {};
   existing.forEach(function (it) { byId[it.id] = it; });
@@ -2173,7 +2379,7 @@ function toast(msg) {
   toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3200);
 }
 function showView(name) {
-  ['home', 'add', 'review', 'history', 'detail', 'backup', 'places', 'place', 'costs'].forEach(function (v) {
+  ['home', 'add', 'review', 'history', 'detail', 'backup', 'places', 'place', 'costs', 'config', 'firstrun'].forEach(function (v) {
     $('view-' + v).classList.toggle('hidden', v !== name);
   });
   $('tabHome').classList.toggle('on', name === 'home');
@@ -2195,9 +2401,10 @@ function monthKey(y, m) { return y + '-' + pad2(m + 1); }
 /* ============ Início (painel) ============ */
 function renderHome() {
   var key = monthKey(viewMonth.y, viewMonth.m);
+  var vis = visibleItems(); /* v1.28: filtro do modo (família × individual) */
   $('monthLabel').textContent = monthLabel(viewMonth.y, viewMonth.m);
 
-  var monthReceipts = items.filter(function (it) {
+  var monthReceipts = vis.filter(function (it) {
     return it.type === 'recibo' && monthKeyOf(it.date) === key;
   });
   var gastos = monthReceipts.reduce(function (s, it) { return s + it.amount; }, 0);
@@ -2210,7 +2417,7 @@ function renderHome() {
      silêncio). Mês sem contas: sem desdobramento, total = gastos,
      como era antes. Categoria e ticket médio continuam só de
      recibos — categoria é coisa de gasto. */
-  var monthBills = items.filter(function (it) {
+  var monthBills = vis.filter(function (it) {
     return it.type === 'conta' && monthKeyOf(it.dueDate || it.date) === key;
   });
   var despesas = monthBills.reduce(function (s, it) { return s + it.amount; }, 0);
@@ -2299,7 +2506,7 @@ function renderHome() {
   for (var back = 5; back >= 0; back--) {
     var d = new Date(viewMonth.y, viewMonth.m - back, 1);
     var mk = monthKey(d.getFullYear(), d.getMonth());
-    var mt = items.filter(function (it) {
+    var mt = vis.filter(function (it) {
       return it.type === 'recibo' && monthKeyOf(it.date) === mk;
     }).reduce(function (s, it) { return s + it.amount; }, 0);
     months.push({ key: mk, y: d.getFullYear(), m: d.getMonth(), total: mt });
@@ -2316,7 +2523,7 @@ function renderHome() {
   }).join('');
 
   var today = todayISO();
-  var due = items.filter(function (it) { return it.type === 'conta' && !it.paid; })
+  var due = vis.filter(function (it) { return it.type === 'conta' && !it.paid; })
     .sort(function (a, b) { return String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date)); });
   $('dueList').innerHTML = due.length ? due.slice(0, 8).map(function (it) {
     var ref = it.dueDate || it.date;
@@ -2327,7 +2534,7 @@ function renderHome() {
     return itemRow(it, '<span class="badge' + (overdue ? ' overdue' : '') + '">' + when + ' • ' + fmtDateBR(ref) + '</span>');
   }).join('') : '<div class="empty">Nenhuma conta pendente. 🎉</div>';
 
-  var promos = items.filter(function (it) {
+  var promos = vis.filter(function (it) {
     return it.type === 'promocao' && (!it.validUntil || it.validUntil >= today);
   }).sort(function (a, b) { return String(a.validUntil || '9999').localeCompare(String(b.validUntil || '9999')); });
   $('promoList').innerHTML = promos.length ? promos.slice(0, 8).map(function (it) {
@@ -2343,7 +2550,10 @@ function renderHome() {
 function itemRow(it, badgeHtml) {
   var sub = fmtDateBR(it.date) + ' • ' + TYPES[it.type] +
     (it.type === 'recibo' ? ' • ' + esc(it.category) : '') +
-    (it.type === 'conta' && it.paid ? ' • <span class="badge paid">paga</span>' : '');
+    (it.type === 'conta' && it.paid ? ' • <span class="badge paid">paga</span>' : '') +
+    /* v1.28: etiqueta discreta de origem — só quando o item tem
+       carimbo (antigo sem origin não mostra nada). */
+    (it.origin ? ' • ' + esc(it.origin) : '');
   var thumb = it.photo
     ? '<img class="thumb" src="' + it.photo + '" alt="">'
     : '<div class="thumb thumb-none">' + TYPE_ICONS[it.type] + '</div>';
@@ -2363,11 +2573,12 @@ function itemRow(it, badgeHtml) {
    nada é estimado nem inventado. */
 function renderCosts() {
   var key = monthKey(viewMonth.y, viewMonth.m);
+  var vis = visibleItems(); /* v1.28: mesma régua da Início, com o filtro do modo */
   $('costsMonthLabel').textContent = monthLabel(viewMonth.y, viewMonth.m);
-  var monthReceipts = items.filter(function (it) {
+  var monthReceipts = vis.filter(function (it) {
     return it.type === 'recibo' && monthKeyOf(it.date) === key;
   });
-  var monthBills = items.filter(function (it) {
+  var monthBills = vis.filter(function (it) {
     return it.type === 'conta' && monthKeyOf(it.dueDate || it.date) === key;
   });
   var varTotal = monthReceipts.reduce(function (s, it) { return s + it.amount; }, 0);
@@ -2399,7 +2610,7 @@ function renderCosts() {
 
 /* ============ Histórico ============ */
 function renderHistory() {
-  var list = items.filter(function (it) {
+  var list = visibleItems().filter(function (it) {
     if (filters.type !== 'todos' && it.type !== filters.type) return false;
     if (filters.category !== 'todas' && it.category !== filters.category) return false;
     if (filters.search && it.store.toLowerCase().indexOf(filters.search.toLowerCase()) < 0) return false;
@@ -2466,7 +2677,7 @@ function placeRow(g) {
 }
 
 function renderPlaces() {
-  var years = placeYears(items);
+  var years = placeYears(visibleItems());
   if (placesYear !== 'todos' && years.indexOf(placesYear) < 0) placesYear = 'todos';
   var seg = '<button type="button" data-year="todos"' +
     (placesYear === 'todos' ? ' class="on"' : '') + '>Todos</button>';
@@ -2479,7 +2690,7 @@ function renderPlaces() {
     b.onclick = function () { placesYear = b.getAttribute('data-year'); renderPlaces(); };
   });
 
-  var groups = groupPlaces(items, placesYear);
+  var groups = groupPlaces(visibleItems(), placesYear);
   if (!groups.length) {
     $('placesList').innerHTML = '<div class="card"><div class="empty">Nenhum lugar por aqui ainda. Os lugares aparecem quando você fotografa recibos — cada loja e restaurante vira um lugar com visitas e somas.</div></div>';
     return;
@@ -2502,7 +2713,7 @@ function renderPlaces() {
    telefone quando algum recibo trouxe, quebra por filial quando há
    mais de um grupo de filial e os recibos do lugar. */
 function renderPlaceDetail(place) {
-  var groups = groupPlaces(items, 'todos');
+  var groups = groupPlaces(visibleItems(), 'todos');
   var g = null;
   for (var i = 0; i < groups.length; i++) {
     if (groups[i].place === place) { g = groups[i]; break; }
@@ -2583,6 +2794,8 @@ function renderDetail(id) {
   if (it.type === 'promocao' && it.validUntil) rows.push(['Válida até', fmtDateBR(it.validUntil)]);
   if (it.note) rows.push(['Observações', it.note]);
   if (it.link) rows.push(['Link', it.link]);
+  /* v1.28: quem lançou (aparelho/pessoa), quando o item tem carimbo. */
+  if (it.origin) rows.push(['Lançado por', it.origin]);
   $('dFields').innerHTML = rows.map(function (r) {
     return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>';
   }).join('');
@@ -3002,6 +3215,7 @@ function saveFromForm() {
       data.phone = old.phone || '';
       data.photoAt = old.photoAt || null; // foto não muda na edição
       data.ocrText = old.ocrText || ''; // leitura original não muda na edição
+      data.origin = old.origin || ''; // v1.28: edição NÃO troca a origem
       /* Se o nome não mudou, mantém lugar/filial; se mudou, o lugar
          passa a ser o nome novo (sem filial). */
       if (data.store === old.store) {
@@ -3016,6 +3230,9 @@ function saveFromForm() {
     toast('Item atualizado ✔');
   } else {
     data.place = normalizePlaceName(data.store);
+    /* v1.28: item novo nasce com o carimbo deste aparelho (sem
+       nome configurado, nasce sem carimbo — D1). */
+    data.origin = deviceName();
     /* v1.20: item que nasceu de uma leitura desviada pela trava
        herda o que a leitura original tinha achado (data da foto,
        texto do OCR, telefone, lugar/filial) — salvar mesmo assim
@@ -3064,6 +3281,8 @@ function saveExtractedItem(data, photo, link) {
     photo: photo || null,
     photoAt: data.photoAt || null,
     ocrText: data.ocrText || '',
+    /* v1.28: salvamento automático também carimba a origem. */
+    origin: deviceName(),
     createdAt: Date.now()
   });
   items.push(item);
@@ -3669,12 +3888,17 @@ function startQR() {
 }
 
 /* ============ Backup ============ */
-/* O backup carrega SÓ os itens. Link/chave da nuvem (rec-drive*) vivem
-   em outras chaves do localStorage e nunca entram neste arquivo; na
-   importação, só o campo `items` é lido (e cada item passa pela lista
-   branca do sanitizeItem), então nada de configuração viaja junto. */
+/* O backup carrega os itens e, desde a v1.28, a lista de lápides
+   (`deleted`). Link/chave da nuvem (rec-drive*) vivem em outras
+   chaves do localStorage e nunca entram neste arquivo; na
+   importação, só os campos `items` e `deleted` são lidos (e cada
+   item passa pela lista branca do sanitizeItem), então nada de
+   configuração viaja junto. */
 function buildBackupPayload() {
-  return { app: 'recibos-jp', version: 1, exportedAt: new Date().toISOString(), items: items };
+  return {
+    app: 'recibos-jp', version: 1, exportedAt: new Date().toISOString(),
+    items: items, deleted: tombstones
+  };
 }
 function exportBackup() {
   var payload = JSON.stringify(buildBackupPayload(), null, 1);
@@ -3821,13 +4045,31 @@ function exportExcel() {
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   toast('Planilha exportada ✔');
 }
-/* Junta itens vindos de fora (arquivo importado ou nuvem) por id,
-   sem apagar nada local. Mesma lógica para as duas origens. */
-function applyIncomingItems(incoming) {
-  var res = mergeImport(items, incoming);
+/* Junta o que veio de fora (arquivo importado ou nuvem) com o
+   estado local. Desde a v1.28 a junção obedece às lápides, na
+   ordem obrigatória: (1) une as lápides recebidas às locais;
+   (2) remove dos itens locais todo id lapidado; (3) junta os
+   itens recebidos FILTRANDO qualquer id lapidado — lápide
+   vence presença de item, então backup velho ou nuvem atrasada
+   não ressuscita o que foi excluído. Envelope antigo (sem o
+   campo `deleted`) entra como lista vazia: compatível, e as
+   lápides LOCAIS continuam valendo. `removed` no resultado
+   conta quantos itens locais saíram pelas lápides. */
+function applyIncomingItems(incoming, incomingDeleted) {
+  if (Array.isArray(incomingDeleted)) mergeTombstones(incomingDeleted);
+  var beforeCount = items.length;
+  items = items.filter(function (it) { return !isTombstoned(it.id); });
+  var removed = beforeCount - items.length;
+  var filtered = (Array.isArray(incoming) ? incoming : []).filter(function (raw) {
+    return !(raw && raw.id && isTombstoned(String(raw.id)));
+  });
+  var res = mergeImport(items, filtered);
   items = res.items;
+  res.removed = removed;
   /* Aplicar a nuvem não é mudança local: grava sem marcar a
-     pendência de subida (v1.25) e sem agendar subida por isso. */
+     pendência de subida (v1.25) e sem agendar subida por isso —
+     lápide aplicada também não dispara subida (senão os
+     aparelhos entram em ping-pong de pushes). */
   var wasApplying = autoSyncApplyingRemote;
   autoSyncApplyingRemote = true;
   try { saveItems(items); } finally { autoSyncApplyingRemote = wasApplying; }
@@ -3841,12 +4083,16 @@ function importBackup(file) {
       var parsed = JSON.parse(String(reader.result));
       var incoming = Array.isArray(parsed) ? parsed : parsed.items;
       if (!Array.isArray(incoming)) throw new Error('formato');
-      var res = applyIncomingItems(incoming);
+      /* v1.28: as lápides LOCAIS filtram a importação (backup
+         velho não ressuscita excluído) e as do arquivo, se
+         houver, se unem às locais. */
+      var res = applyIncomingItems(incoming, Array.isArray(parsed) ? null : parsed.deleted);
       /* Importar arquivo É mudança local (v1.25): marca a pendência
          e agenda a subida, como qualquer lançamento. */
       markDriveDirty();
       scheduleAutoSync();
-      toast('Importado: ' + res.added + ' novo(s), ' + res.updated + ' atualizado(s). Nada foi apagado.');
+      toast('Importado: ' + res.added + ' novo(s), ' + res.updated + ' atualizado(s).' +
+        (res.removed ? ' ' + res.removed + ' excluído(s) em outro aparelho também saiu/saíram daqui.' : ' Nada foi apagado.'));
     } catch (e) {
       toast('Arquivo inválido. Nenhum dado foi alterado.');
     }
@@ -3903,8 +4149,9 @@ function linkPromptText(url, key) {
     '- Link da ponte: ' + url,
     '- Chave: ' + key,
     '',
-    'COMO LER: faça GET em "' + url + '?action=read&key=' + key + '". A resposta é um JSON {ok, exists, updatedAt, data} — dentro de data vem o backup do app: {app: "recibos-jp", version, exportedAt, items}. items é a lista de registros: cada item é um recibo, uma conta com vencimento ou uma promoção fotografada, com a data do recibo (date), a data da foto (photoAt), o valor total, o local, a categoria e, nas contas, o vencimento (dueDate).',
+    'COMO LER: faça GET em "' + url + '?action=read&key=' + key + '". A resposta é um JSON {ok, exists, updatedAt, data} — dentro de data vem o backup do app: {app: "recibos-jp", version, exportedAt, items, deleted}. items é a lista de registros: cada item é um recibo, uma conta com vencimento ou uma promoção fotografada, com a data do recibo (date), a data da foto (photoAt), o valor total, o local, a categoria e, nas contas, o vencimento (dueDate). deleted é a lista de lápides de exclusão: pares {id, at} dos registros que foram excluídos num aparelho.',
     'COMO ESCREVER: primeiro leia o estado atual; aplique a alteração sobre ele; depois faça POST em "' + url + '?action=write&key=' + key + '" com o backup COMPLETO atualizado (corpo JSON, content-type text/plain). Nunca envie um backup parcial — a escrita substitui o arquivo inteiro. Confirme a escrita com um novo GET e compare o que voltou.',
+    'EXCLUSÕES: preserve o campo "deleted" INTEIRO ao regravar o backup — sem ele, um registro já excluído volta a aparecer nos aparelhos. Para excluir um registro de verdade, remova o item de items E acrescente {id: <id do item>, at: <agora em ms>} à lista deleted.',
     '',
     'REGRAS DE SEGURANÇA (obrigatórias):',
     '1. Nunca sobrescreva um backup com MENOS itens do que o que você leu, sem me avisar antes.',
@@ -3995,15 +4242,17 @@ function driveDownload() {
       driveSetStatus('❌ O que veio da nuvem não é um backup válido. Nada foi alterado.');
       return;
     }
-    /* Mesma junção do importar arquivo: merge por id, nunca apaga. */
-    var res = applyIncomingItems(data.items);
+    /* Mesma junção do importar arquivo — desde a v1.28, com as
+       lápides: o que foi excluído em outro aparelho sai daqui. */
+    var res = applyIncomingItems(data.items, data.deleted);
     localStorage.setItem('rec-driveLastDown', String(Date.now()));
     if (r.updatedAt) localStorage.setItem('rec-driveRemoteAt', String(r.updatedAt));
     driveSetStatus('');
     driveRenderSync();
     driveHideNotice();
     renderHome();
-    toast('Baixado da nuvem: ' + res.added + ' novo(s), ' + res.updated + ' atualizado(s). Nada foi apagado.');
+    toast('Baixado da nuvem: ' + res.added + ' novo(s), ' + res.updated + ' atualizado(s).' +
+      (res.removed ? ' ' + res.removed + ' excluído(s) em outro aparelho também saiu/saíram daqui.' : ' Nada foi apagado.'));
   }).catch(function (e) {
     driveSetStatus('');
     driveErrorToast(e);
@@ -4084,10 +4333,10 @@ function autoSyncConfigured() {
   return !!(c.url && c.key);
 }
 
-/* Aplica itens vindos da nuvem sem disparar nova subida. */
-function autoSyncApply(itemsIn) {
+/* Aplica o que veio da nuvem sem disparar nova subida. */
+function autoSyncApply(itemsIn, deletedIn) {
   autoSyncApplyingRemote = true;
-  try { return applyIncomingItems(itemsIn); }
+  try { return applyIncomingItems(itemsIn, deletedIn); }
   finally { autoSyncApplyingRemote = false; }
 }
 
@@ -4099,13 +4348,13 @@ function autoSyncPull() {
     if (!r.exists || !r.data) return false;
     var data = r.data;
     if (!data || typeof data !== 'object' || data.app !== 'recibos-jp' || !Array.isArray(data.items)) return false;
-    var res = autoSyncApply(data.items);
+    var res = autoSyncApply(data.items, data.deleted);
     localStorage.setItem('rec-driveLastDown', String(Date.now()));
     if (r.updatedAt) localStorage.setItem('rec-driveRemoteAt', String(r.updatedAt));
     driveRenderSync();
     driveHideNotice();
-    if (res.added || res.updated) renderHome();
-    return !!(res.added || res.updated);
+    if (res.added || res.updated || res.removed) renderHome();
+    return !!(res.added || res.updated || res.removed);
   }).catch(function () { return false; });
 }
 
@@ -4119,13 +4368,16 @@ function autoSyncPush() {
     var known = String(localStorage.getItem('rec-driveRemoteAt') || '');
     var cloudSame = !!(r && r.exists && r.updatedAt && String(r.updatedAt) === known);
     if (r && r.exists && !cloudSame) {
-      /* A nuvem andou (outro aparelho): junta antes de subir. */
+      /* A nuvem andou (outro aparelho): junta antes de subir —
+         com as lápides (v1.28): é esta junção filtrada que faz a
+         exclusão local vencer a corrida e o payload postado já
+         sair limpo, com a lápide dentro. */
       var data = r.data;
       if (data && typeof data === 'object' && data.app === 'recibos-jp' && Array.isArray(data.items)) {
-        autoSyncApply(data.items);
+        autoSyncApply(data.items, data.deleted);
       }
     }
-    sentDigest = JSON.stringify(itemsDigest(items));
+    sentDigest = stateDigest();
     return driveFetchJson(driveApiUrl('write'), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -4136,8 +4388,9 @@ function autoSyncPush() {
     if (r && r.updatedAt) localStorage.setItem('rec-driveRemoteAt', String(r.updatedAt));
     autoSyncRetryCount = 0;
     /* v1.25: quita a pendência só se o que subiu é o estado atual;
-       se algo mudou DURANTE a subida, agenda outra em seguida. */
-    if (JSON.stringify(itemsDigest(items)) === sentDigest) clearDriveDirty();
+       se algo mudou DURANTE a subida, agenda outra em seguida.
+       v1.28: o digest cobre itens E lápides (stateDigest). */
+    if (stateDigest() === sentDigest) clearDriveDirty();
     else scheduleAutoSync();
     driveRenderSync();
     driveHideNotice();
@@ -4201,6 +4454,48 @@ function autoSyncOnReturn() {
   autoSyncPull();
 }
 
+/* ============ Configurações (v1.28) ============ */
+var PROFILE_INPUTS = {
+  name: 'pfName', zip: 'pfZip', pref: 'pfPref', city: 'pfCity',
+  district: 'pfDistrict', street: 'pfStreet', building: 'pfBuilding',
+  phone: 'pfPhone', email: 'pfEmail'
+};
+function renderConfig() {
+  var mode = appMode();
+  var bf = $('cfgModeFamilia'), bi = $('cfgModeIndividual');
+  if (bf) bf.classList.toggle('on', mode === 'familia');
+  if (bi) bi.classList.toggle('on', mode === 'individual');
+  var dn = $('cfgDeviceName');
+  if (dn) dn.value = deviceName();
+  var p = loadProfile();
+  Object.keys(PROFILE_INPUTS).forEach(function (f) {
+    var el = $(PROFILE_INPUTS[f]);
+    if (el) el.value = p[f] || '';
+  });
+}
+function setAppMode(mode) {
+  try { localStorage.setItem('rec-mode', mode); } catch (e) {}
+  renderConfig();
+  renderHome();
+  toast(mode === 'individual'
+    ? 'Modo individual: mostrando só os lançamentos deste aparelho.'
+    : 'Modo família: mostrando todos os lançamentos.');
+}
+/* Primeira abertura (D7): a pergunta só existe em instalação
+   nova de verdade — sem itens E sem ponte configurada. Instalação
+   existente entra em família em silêncio e grava a chave.
+   Devolve true quando a pergunta deve aparecer. */
+function resolveInitialMode() {
+  try {
+    if (localStorage.getItem('rec-mode')) return false;
+    if (items.length || autoSyncConfigured()) {
+      localStorage.setItem('rec-mode', 'familia');
+      return false;
+    }
+  } catch (e) { return false; }
+  return true;
+}
+
 /* ============ Inicialização ============ */
 function fillSelects() {
   $('fCategory').innerHTML = CATEGORIES.map(function (c) {
@@ -4216,6 +4511,60 @@ function bindEvents() {
   $('tabHistory').onclick = function () { detailReturn = 'history'; renderHistory(); showView('history'); };
   $('tabCosts').onclick = function () { renderCosts(); showView('costs'); };
   $('btnBackup').onclick = function () { renderBackupInfo(); driveRenderSync(); showView('backup'); };
+  /* v1.28 (com guarda: HTML antigo em cache não tem os botões
+     novos — o resto do app segue funcionando). */
+  var btnConfigEl = $('btnConfig');
+  if (btnConfigEl) btnConfigEl.onclick = function () { renderConfig(); showView('config'); };
+  var cfgModeF = $('cfgModeFamilia');
+  if (cfgModeF) cfgModeF.onclick = function () { setAppMode('familia'); };
+  var cfgModeI = $('cfgModeIndividual');
+  if (cfgModeI) cfgModeI.onclick = function () { setAppMode('individual'); };
+  var cfgSaveDeviceEl = $('cfgSaveDevice');
+  if (cfgSaveDeviceEl) cfgSaveDeviceEl.onclick = function () {
+    var v = String($('cfgDeviceName').value || '').trim().slice(0, 60);
+    try { localStorage.setItem('rec-deviceName', v); } catch (e) {}
+    toast(v ? 'Aparelho identificado como "' + v + '" ✔' : 'Identificação removida.');
+  };
+  document.querySelectorAll('[data-copy-field]').forEach(function (b) {
+    b.onclick = function () {
+      var el = $(b.getAttribute('data-copy-field'));
+      copyTextGeneric(el ? String(el.value || '').trim() : '');
+    };
+  });
+  var pfSaveEl = $('pfSave');
+  if (pfSaveEl) pfSaveEl.onclick = function () {
+    var p = {};
+    Object.keys(PROFILE_INPUTS).forEach(function (f) {
+      var el = $(PROFILE_INPUTS[f]);
+      p[f] = el ? el.value : '';
+    });
+    saveProfile(p);
+    toast('Ficha salva neste aparelho ✔');
+  };
+  var pfCopyAddressEl = $('pfCopyAddress');
+  if (pfCopyAddressEl) pfCopyAddressEl.onclick = function () {
+    var p = {};
+    Object.keys(PROFILE_INPUTS).forEach(function (f) {
+      var el = $(PROFILE_INPUTS[f]);
+      p[f] = el ? String(el.value || '').trim() : '';
+    });
+    copyTextGeneric(profileAddress(p), 'Endereço completo copiado ✔');
+  };
+  var btnModeFamiliaEl = $('btnModeFamilia');
+  if (btnModeFamiliaEl) btnModeFamiliaEl.onclick = function () {
+    try { localStorage.setItem('rec-mode', 'familia'); } catch (e) {}
+    renderHome(); showView('home');
+  };
+  var btnModeIndividualEl = $('btnModeIndividual');
+  if (btnModeIndividualEl) btnModeIndividualEl.onclick = function () {
+    try { localStorage.setItem('rec-mode', 'individual'); } catch (e) {}
+    renderHome(); showView('home');
+    toast('Modo individual: o app mostra só os lançamentos deste aparelho. Identifique o aparelho em ⚙️ Ajustes.');
+  };
+  /* v1.28 (Apple Design R1): no iPhone, o :active de toque rápido
+     nem sempre dispara sem um ouvinte de toque no documento —
+     esta linha vazia é a correção conhecida. */
+  document.addEventListener('touchstart', function () {}, { passive: true });
 
   $('monthPrev').onclick = function () {
     viewMonth.m--; if (viewMonth.m < 0) { viewMonth.m = 11; viewMonth.y--; } renderHome();
@@ -4347,6 +4696,10 @@ function bindEvents() {
     if (!it) return;
     if (confirm('Excluir "' + (it.store || TYPES[it.type]) + '"? Essa ação não tem volta.')) {
       items = items.filter(function (x) { return x.id !== currentDetailId; });
+      /* v1.28: a exclusão deixa a lápide na MESMA gravação — é
+         ela que faz o item sumir no outro aparelho e impede a
+         ressurreição por backup velho (ver applyIncomingItems). */
+      addTombstone(currentDetailId);
       saveItems(items);
       toast('Item excluído.');
       renderHistory();
@@ -4395,7 +4748,7 @@ function renderVersionFooter(doc) {
   var d = doc || (typeof document !== 'undefined' ? document : null);
   if (!d || !d.getElementById || !d.createElement) return '';
   var text = 'Meus Recibos JP · versão ' + APP_VERSION;
-  var views = ['view-home', 'view-backup'];
+  var views = ['view-home', 'view-backup', 'view-config'];
   for (var i = 0; i < views.length; i++) {
     var view = d.getElementById(views[i]);
     if (!view || !view.appendChild) continue;
@@ -4447,8 +4800,12 @@ function init() {
     });
     items = rawItems.map(sanitizeItem).filter(Boolean);
     if (needsMigration) saveItems(items); // grava place/branch/phone/photoAt derivados
+    /* v1.28: instalação existente entra em família em silêncio;
+       instalação nova de verdade (sem itens, sem ponte) vê a
+       pergunta de primeira abertura (D7). */
+    var askFirstRun = resolveInitialMode();
     renderHome();
-    showView('home');
+    showView(askFirstRun ? 'firstrun' : 'home');
     autoSyncOnOpen();
     return items;
   });
@@ -4495,6 +4852,14 @@ if (typeof module !== 'undefined' && module.exports) {
     markDriveDirty: markDriveDirty, clearDriveDirty: clearDriveDirty,
     driveIsDirty: driveIsDirty,
     getAutoSyncReady: function () { return autoSyncReady; },
-    getItems: function () { return items; }
+    getItems: function () { return items; },
+    /* v1.28 */
+    applyIncomingItems: applyIncomingItems,
+    addTombstone: addTombstone, mergeTombstones: mergeTombstones,
+    getTombstones: getTombstones, isTombstoned: isTombstoned,
+    sanitizeTombstones: sanitizeTombstones, stateDigest: stateDigest,
+    deviceName: deviceName, appMode: appMode, visibleItems: visibleItems,
+    loadProfile: loadProfile, saveProfile: saveProfile,
+    profileAddress: profileAddress, resolveInitialMode: resolveInitialMode
   };
 }

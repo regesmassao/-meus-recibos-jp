@@ -13,7 +13,10 @@
 <body>
 <header class="topbar">
   <div class="brand">🧾 Meus Recibos JP</div>
-  <button id="btnBackup" class="ghost" type="button">Backup</button>
+  <div class="row gap">
+    <button id="btnConfig" class="ghost" type="button">⚙️ Ajustes</button>
+    <button id="btnBackup" class="ghost" type="button">Backup</button>
+  </div>
 </header>
 
 <main>
@@ -26,6 +29,20 @@
     <span>⚠️ Não foi possível salvar no aparelho — toque em "Tentar de novo".</span>
     <button id="saveWarnRetry" class="ghost" type="button">Tentar de novo</button>
   </div>
+
+  <!-- PRIMEIRA ABERTURA (v1.28): só aparece em instalação nova de
+       verdade — sem itens e sem ponte configurada. Quem já usa o
+       app nunca vê esta tela. -->
+  <section id="view-firstrun" class="view hidden">
+    <div class="card">
+      <h2>Como você vai usar o Recibos?</h2>
+      <p class="muted">Em família: todo mundo lança no mesmo lugar e enxerga a casa inteira. Individual: o app mostra só os lançamentos feitos neste aparelho. Dá pra mudar depois, em ⚙️ Ajustes.</p>
+      <div class="stack">
+        <button id="btnModeFamilia" class="primary big" type="button">👨‍👩‍👧 Em família</button>
+        <button id="btnModeIndividual" class="big" type="button">🙋 Individual</button>
+      </div>
+    </div>
+  </section>
 
   <!-- INÍCIO -->
   <section id="view-home" class="view">
@@ -290,7 +307,7 @@
 
     <div class="card">
       <h2>☁️ Nuvem (Google Drive)</h2>
-      <p class="muted">Guarde o backup num arquivo no SEU Google Drive, usando a sua ponte (script). O app fala só com o seu script: enviar manda o backup atual pra nuvem; baixar junta o backup da nuvem com os dados deste aparelho, sem apagar nada. O link e a chave ficam salvos só neste aparelho — nunca entram no backup exportado.</p>
+      <p class="muted">Guarde o backup num arquivo no SEU Google Drive, usando a sua ponte (script). O app fala só com o seu script: enviar manda o backup atual pra nuvem; baixar junta o backup da nuvem com os dados deste aparelho (e o que foi excluído em outro aparelho sai daqui também). O link e a chave ficam salvos só neste aparelho — nunca entram no backup exportado.</p>
       <div class="field">
         <label for="driveUrl">Link do script</label>
         <input id="driveUrl" type="url" placeholder="Cole o link do script (termina em /exec)">
@@ -316,6 +333,75 @@
       </div>
       <p class="muted" id="linkStatus"></p>
       <p class="muted">⚠️ O texto contém a chave da ponte — ela é uma senha. Cole só no seu próprio assistente, nunca em grupos ou com outras pessoas.</p>
+    </div>
+
+    <div class="app-version"></div>
+  </section>
+
+  <!-- CONFIGURAÇÕES (v1.28) -->
+  <section id="view-config" class="view hidden">
+    <div class="card">
+      <h2>Modo de uso</h2>
+      <div class="seg" id="cfgMode">
+        <button type="button" id="cfgModeFamilia">👨‍👩‍👧 Família</button>
+        <button type="button" id="cfgModeIndividual">🙋 Individual</button>
+      </div>
+      <p class="muted">Família: o app mostra todos os lançamentos. Individual: mostra só os lançamentos feitos neste aparelho (os antigos, de antes da identificação, aparecem nos dois modos). Nada é apagado — é só um filtro de leitura, e cada aparelho escolhe o seu.</p>
+    </div>
+
+    <div class="card">
+      <h2>Identificação deste aparelho</h2>
+      <div class="field">
+        <label for="cfgDeviceName">Nome de quem usa este aparelho</label>
+        <input id="cfgDeviceName" type="text" placeholder="Ex.: Reges · iPhone, Gislaine · iPhone">
+      </div>
+      <p class="muted">Todo lançamento novo nasce com este nome (aparece no histórico e no detalhe). Trocar o nome muda o filtro do modo individual: os lançamentos antigos ficam com o nome anterior. Fica salvo só neste aparelho.</p>
+      <button id="cfgSaveDevice" class="primary big" type="button">Salvar identificação</button>
+    </div>
+
+    <div class="card">
+      <h2>Minha ficha</h2>
+      <p class="muted">Seus dados pra consultar e copiar com um toque na hora de preencher qualquer formulário. Toque em "Copiar" ao lado de um campo, ou copie o endereço completo montado. Fica salva só neste aparelho.</p>
+      <div class="field">
+        <label for="pfName">Nome completo</label>
+        <div class="row gap"><input id="pfName" class="grow" type="text" autocomplete="name"><button type="button" data-copy-field="pfName">Copiar</button></div>
+      </div>
+      <div class="field">
+        <label for="pfZip">CEP (〒)</label>
+        <div class="row gap"><input id="pfZip" class="grow" type="text" inputmode="numeric" placeholder="Ex.: 230-0052"><button type="button" data-copy-field="pfZip">Copiar</button></div>
+      </div>
+      <div class="field">
+        <label for="pfPref">Província (都道府県）</label>
+        <div class="row gap"><input id="pfPref" class="grow" type="text" placeholder="Ex.: 神奈川県"><button type="button" data-copy-field="pfPref">Copiar</button></div>
+      </div>
+      <div class="field">
+        <label for="pfCity">Cidade (市区町村）</label>
+        <div class="row gap"><input id="pfCity" class="grow" type="text" placeholder="Ex.: 横浜市鶴見区"><button type="button" data-copy-field="pfCity">Copiar</button></div>
+      </div>
+      <div class="field">
+        <label for="pfDistrict">Bairro (町名）</label>
+        <div class="row gap"><input id="pfDistrict" class="grow" type="text" placeholder="Ex.: 生麦"><button type="button" data-copy-field="pfDistrict">Copiar</button></div>
+      </div>
+      <div class="field">
+        <label for="pfStreet">Rua e número (番地）</label>
+        <div class="row gap"><input id="pfStreet" class="grow" type="text" placeholder="Ex.: 3丁目12-12"><button type="button" data-copy-field="pfStreet">Copiar</button></div>
+      </div>
+      <div class="field">
+        <label for="pfBuilding">Prédio e apartamento (建物名・部屋番号）</label>
+        <div class="row gap"><input id="pfBuilding" class="grow" type="text" placeholder="Ex.: セイントクレール生麦 201号室"><button type="button" data-copy-field="pfBuilding">Copiar</button></div>
+      </div>
+      <div class="field">
+        <label for="pfPhone">Telefone</label>
+        <div class="row gap"><input id="pfPhone" class="grow" type="tel" autocomplete="tel"><button type="button" data-copy-field="pfPhone">Copiar</button></div>
+      </div>
+      <div class="field">
+        <label for="pfEmail">E-mail</label>
+        <div class="row gap"><input id="pfEmail" class="grow" type="email" autocomplete="email"><button type="button" data-copy-field="pfEmail">Copiar</button></div>
+      </div>
+      <div class="stack">
+        <button id="pfCopyAddress" class="big" type="button">📋 Copiar endereço completo</button>
+        <button id="pfSave" class="primary big" type="button">Salvar ficha</button>
+      </div>
     </div>
 
     <div class="app-version"></div>

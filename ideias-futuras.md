@@ -115,3 +115,66 @@ Ele viu o checklist, pagou o boleto da Grão pelo app do banco e pensou: compart
   único com o item local + o remoto juntado). Suíte v125 mantida verde
   (61/61, só o pin). Harness de extração: 166 PASS, 3 FAIL
   pré-existentes, inalterados.
+
+## v1.28 (2026-12-05) — o pacote inteiro, conforme o estudo aprovado
+
+Construída seguindo EXATAMENTE `estudo-v1.28.md`, com as decisões
+D1–D8 aprovadas por ele em 2026-12-05 ("Aprovo tudo como
+recomendado"). Entrou:
+- **Carimbo de origem por aparelho:** campo `origin` na lista branca;
+  item novo (formulário e foto/QR/IA) nasce com o `rec-deviceName`
+  (config só do aparelho, editável nas Configurações); edição
+  preserva; etiqueta discreta no histórico e "Lançado por" no
+  detalhe; sem nome configurado, nasce sem carimbo (D1); item da
+  nuvem mantém o origin de quem lançou (inclusive "Muse").
+- **Propagação de exclusões (tombstones):** envelope ganha
+  `deleted: [{id, at}]` (a ponte NÃO muda — JSON opaco); excluir
+  grava a lápide na mesma gravação; toda junção (nuvem, arquivo,
+  pré-subida) une lápides → remove lapidados → junta filtrando;
+  lápide vence presença de item (sem ressurreição, nos dois
+  sentidos da corrida — provado nos cenários M–S); teto de 1.000
+  lápides, sem poda por idade (D6); texto do Salro Link atualizado
+  (quem escreve pela ponte preserva o `deleted`).
+- **Configurações (botão "⚙️ Ajustes" no topo, D5):** modo de uso
+  família × individual — filtro ÚNICO de leitura (`visibleItems`)
+  em Início/Histórico/Custos/Lugares; item antigo sem origin
+  aparece nos dois modos (D2); instalação existente entra em
+  família em silêncio; pergunta de primeira abertura só sem itens
+  E sem ponte (D7); Backup e exportações levam TUDO, fora do
+  filtro (D8). Identificação do aparelho mora aqui.
+- **Ficha completa nas Configurações:** uma por aparelho (D4),
+  SÓ neste aparelho (`rec-profile`, D3 — não viaja na nuvem):
+  nome, endereço japonês em partes (〒/província/cidade/bairro/
+  rua-número/prédio-apto), telefone, e-mail; cada campo com botão
+  Copiar + botão do endereço completo montado na ordem japonesa.
+- **Visual (paleta + Apple Design):** acento Ocre Papel `#B45309`
+  (só a variável `--accent`; dinheiro não usa essa variável);
+  `:active` compartilhado (botões, abas, `.item`) + `touchstart`
+  vazio no init (o `:active` preguiçoso do iOS); transições
+  fadeUp 180ms modeladas na Salro Central (views, overlay com
+  popIn, toast) + bloco `prefers-reduced-motion`; tipografia
+  (`line-height:1.5`, `letter-spacing:-0.01em` no total).
+- **Testes:** `domtest/test-recibos-v128.cjs` — **125/125** (os 76
+  herdados A–L com o pino corrigido pra 1.28 + 49 novos: origem,
+  lápides M–S, modo/config, ficha, CSS/SW). Harness de extração:
+  166 PASS / 3 FAIL pré-existentes, inalterados.
+- **⚠️ Pré-condição do teste real de exclusão:** atualizar os DOIS
+  iPhones pra v1.28 antes (a janela de versões mistas está
+  analisada no estudo, item 2). **Aguardando a verificação dele
+  pelo rodapé (1.28) nos dois aparelhos.**
+
+## Próxima versão — pacote de ideias dele (decisão 2026-12-02) — ✅ ENTREGUE na v1.28 (2026-12-05), aguardando verificação dele
+Ele pediu pra JUNTAR as ideias e fazer tudo de uma vez na próxima versão (não publicar picado). Primeira da fila:
+- **Carimbo de origem por aparelho** ✅ ENTREGUE v1.28 (desenho aprovado 02/12): campo "Identificação deste aparelho" no Backup (só no aparelho, editável — ex. "Reges · iPhone", "Gislaine · iPhone", "iPad de casa"); todo item novo nasce com `origin`; etiqueta discreta no histórico/detalhe; antigos sem origin não mostram nada; edição não troca o origin; itens da Muse via nuvem podem vir com origin "Muse". Conferir sanitizeItem/applyIncomingItems pra preservar o campo.
+- **Propagação de exclusões entre aparelhos** ✅ ENTREGUE v1.28 (problema REAL achado por ele, 2026-12-02 21:51): ele apagou os 3 itens de teste (¥123/¥321/¥777) no iPhone dele — a exclusão SUBIU pra nuvem (Muse conferiu via GET: nuvem com 29 itens, sem os testes, e com o novo ¥888 "Teste final"), mas no iPhone da Gislaine os itens continuaram: a puxada (abertura e volta) só ADICIONA/atualiza por id, nunca remove — não distingue "apagado no outro aparelho" de "ainda não subiu". Correção desenhada: lápides (tombstones) — o envelope passa a carregar a lista de ids excluídos (com data); a puxada remove localmente os ids tombados; a subida registra as exclusões locais novas. RISCO que a correção também fecha: se o aparelho que ainda tem os itens fizer qualquer lançamento, a subida dele pode RESSUSCITAR os itens apagados na nuvem (e eles voltam pro outro aparelho). Contorno manual até lá: apagar os mesmos itens nos dois aparelhos.
+- **v1.26 CONFIRMADA ao vivo (2026-12-02 21:51):** ele lançou o item ¥888 ("Teste final") no aparelho dele e o item APARECEU no da Gislaine só com a volta ao app, sem fechar — a puxada na volta funciona nos dois aparelhos reais. Rodapé 1.26 confirmado por ele no teste.
+- **Modo de uso: família × individual + tela de Configurações** ✅ ENTREGUE v1.28 (ideia da GISLAINE, trazida por ele em 2026-12-02 22:12): hoje o casal usa o Recibos em família (dados compartilhados), mas usuários futuros podem usar individualmente. Desenho: (1) na PRIMEIRA abertura (instalação), o app pergunta "Como você vai usar?" — [Em família: dados compartilhados, igual ao casal hoje] × [Individual: só os meus dados]; a escolha pode ser alterada depois; (2) criar a área **Configurações** no Recibos (hoje não existe — as coisas moram no Backup), onde ficam: modo de uso, identificação deste aparelho (item do carimbo de origem) e futuras preferências; (3) modo família = comportamento atual, sem mudança; modo individual = o app mostra só os lançamentos com a origem do próprio aparelho/pessoa (depende do carimbo de origem — os dois itens se completam no mesmo pacote); (4) instalação existente (o casal) NÃO vê tela de primeira abertura: entra direto em modo família, e a escolha aparece só nas Configurações. Pensar-grande: já nasce pronto pro usuário individual da Fase 3.
+  - Enquadramento dele (2026-12-02 22:14): modo família = pensado pra **quem tem filhos — controlar o gasto da casa inteira** (cada membro com seu aparelho identificado; os pais veem o todo); modo individual = **quem mora só**. A identificação de aparelho/membro deve comportar a família toda, não só um casal.
+- **Ficha completa (cadastro) nas Configurações** ✅ ENTREGUE v1.28 (ideia dele, 2026-12-02 22:15, na sequência da área de Configurações): cadastrar os dados da pessoa, incluindo **endereço** — uma ficha completa, "que pode ser útil". Desenho: seção Perfil/Ficha nas Configurações com nome completo, endereço no formato japonês (CEP, província, cidade, bairro, rua e número, prédio e apartamento), telefone e e-mail; em modo família, uma ficha por membro (ligada à identificação do aparelho). Os dados ficam nos dados do próprio app (aparelho + nuvem da família), nunca fora; utilidade futura: preencher formulários automaticamente, identificar membros e servir de base pra conta da Fase 3. Campos exatos ele confirma quando o pacote for montado.
+  - **A dor por trás (dele, 2026-12-02 22:15):** no Japão ninguém decora o próprio endereço (é longo e cheio de números) — toda hora precisa caçar onde ele está salvo (zairyu card, cartas, outro app). A ficha vira O lugar de consultar. **Cópia com um toque em QUALQUER dado (aprovado por ele, 2026-12-02 22:16):** a sugestão da Muse era um botão "Copiar endereço"; ele aprovou e GENERALIZOU — todo campo da ficha (nome, telefone, e-mail, endereço completo e cada linha dele) é tocável pra copiar, pronto pra colar em qualquer formulário; exibição em linhas curtas, fáceis de ler em voz alta/digitar.
+- **ENTREGUE na v1.27 (2026-12-02, via ideia aceita por ele): aba "Custos" (fixos × variáveis).** Nova aba 📊 Custos na barra inferior: mês lado a lado — FIXOS = contas pelo vencimento, VARIÁVEIS = recibos pela data (a mesma régua da Início, então fixos + variáveis = Total do mês, exato). Listas dos dois lados com toque pro detalhe (volta pra aba), setas de mês próprias (viewMonth compartilhado), promoção fora dos dois lados. Testes: 30/30 com os dados reais da nuvem (dez: fixos ¥3.200 do gás × variáveis ¥5.566 = ¥8.766; nov: ¥42.350 × ¥86.366 = ¥128.716); regressão v1.26 verde (só o pino de versão). Commits main 4c47b95 / gh-pages 27069b9; curl confirmou v1.27 no ar. Aguarda a conferência dele pelo rodapé.
+
+**Itens da auditoria Apple Design (2026-12-04) — ✅ ENTREGUES na v1.28 (2026-12-05), aguardando verificação dele:**
+6. **R1 — Quase nada responde ao toque:** princípio §1 Response + §10 Tap (skill apple-design). Em `styles.css`, `button`, `.tabbar button` e `.item` (a linha de recibo/conta — o elemento mais tocado do app) não têm `:active`; só `.barbtn:active` existe. Melhoria: `:active` compartilhado (fundo levemente mais escuro ou `scale(.98)`, 100ms) pra botões, abas e `.item`. **Impacto alto · esforço baixo.**
+7. **R2 — Telas, overlay e toast em corte seco:** §12 Materials + consistência espacial. `showView()` alterna `hidden` + `scrollTo(0,0)`; `.overlay`/`.overlay-box` e `.toast` surgem instantaneamente (o overlay de câmera abre com um corte duro). Melhoria: fadeUp curto nas views (mesmo padrão dos apps irmãos), fade + escala sutil (0.97→1) no `.overlay-box`, fade no toast; criar junto o bloco `@media (prefers-reduced-motion: reduce)` — hoje o app não tem nenhum. **Impacto médio · esforço baixo.**
+8. **R3 — Tipografia (leading do corpo + tracking do total):** §15 Typography. `body` sem `line-height` (vale o padrão do navegador pros textos de 12–14px, incluindo nomes de loja em japonês, cujos glifos pedem leading maior) e `.total-value{font-size:34px}` sem tracking. Melhoria: `body{line-height:1.5}` e `.total-value{letter-spacing:-0.01em}`. **Impacto médio-baixo · esforço baixo.**
