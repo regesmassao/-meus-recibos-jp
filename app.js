@@ -1,4 +1,4 @@
-/* Meus Recibos JP — v1.30
+/* Meus Recibos JP — v1.31
    Tudo fica no aparelho (IndexedDB; até a v1.20 era localStorage,
    prefixo rec-). Nada é enviado a terceiros.
    A leitura de fotos (OCR) roda no aparelho com Tesseract.js (jpn).
@@ -318,8 +318,23 @@
    Início, dentro do próprio app — um toque e a câmera abre, o
    mesmo clique do botão 📷 Tirar foto, sem depender do iOS.
    O atalho do manifest fica como está: se o iOS o reconhecer um
-   dia, os dois caminhos fazem a mesma coisa. Nada mais muda. */
-var APP_VERSION = '1.30.1';
+   dia, os dois caminhos fazem a mesma coisa. Nada mais muda.
+   v1.31 (2026-12-10): LEITURA COM IA DE VERDADE — a ponte ganha
+   a versão 2 (ação "ai-read"): quem lê a foto passa a ser o
+   Gemini (Flash-Lite, camada gratuita), com a chave guardada
+   nas Propriedades do script da ponte — nunca no app. O app
+   troca a ação chamada de "lerFoto" pra "ai-read" e passa a
+   entender o erro novo "ai_nao_configurada" (o mesmo recado do
+   "sem_chave" antigo: IA ainda não ativada na ponte — cai pra
+   leitura do aparelho). A ponte v2 também devolve a HORA
+   impressa (campo `hora`, cuja porta existia desde a v1.20): a
+   trava de duplicado ganha o desempate pela hora nas leituras
+   por IA. Os botões são os de sempre (✨ Adicionar com IA,
+   ✨ Ler com IA no cadastro e no detalhe), a revisão continua
+   obrigatória — a IA nunca salva sozinha — e, sem a ponte
+   atualizada, tudo degrada pro OCR do aparelho, como antes.
+   Ativação é passo dele na ponte: guia-ativar-leitura-ia.md. */
+var APP_VERSION = '1.31';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -3049,8 +3064,8 @@ function rereadCurrentPhoto() {
   });
 }
 
-/* ============ Leitura com IA (v1.18) ============
-   A foto guardada vai pra ponte da nuvem (ação "lerFoto"), que lê
+/* ============ Leitura com IA (v1.18; ponte v2 na v1.31) ============
+   A foto guardada vai pra ponte da nuvem (ação "ai-read"), que lê
    com IA de visão (Gemini) e devolve os campos estruturados. Aqui
    vale a mesma fidelidade de sempre: o que a IA não leu NÃO é
    inventado — na revisão, o campo fica como já estava no item (ou
@@ -3071,10 +3086,10 @@ function aiNumOrNull_(v) {
   return (v !== null && v !== undefined && isFinite(n) && n >= 0) ? Math.round(n) : null;
 }
 
-/* Hora impressa vinda da IA ('HH:MM'), validada. A ponte atual NÃO
-   devolve hora — isto é só a porta de entrada, pro dia em que ela
-   passar a devolver `hora`; sem ela, vale null e a chave de
-   duplicidade trabalha com os 3 campos. */
+/* Hora impressa vinda da IA ('HH:MM'), validada. A ponte v2
+   (v1.31) devolve a hora no campo `hora`; se um dia ela não
+   vier, vale null e a chave de duplicidade trabalha com os
+   3 campos. */
 function aiTimeOrNull_(v) {
   if (typeof v !== 'string') return null;
   var m = /^([01]\d|2[0-3]):([0-5]\d)/.exec(v.trim());
@@ -3107,20 +3122,23 @@ function aiReadingToFormData(leitura, it) {
   };
 }
 
-/* Chamada ÚNICA à ponte (ação "lerFoto"), compartilhada pelo botão
-   do detalhe (v1.18) e pelo botão do cadastro (v1.19). Resolve com a
-   leitura da IA; rejeita com um Error com .code: o código de erro da
-   ponte (sem_chave, unauthorized, leitura_falhou…),
-   'resposta_invalida' quando a resposta não é uma leitura válida,
-   ou 'rede' quando nem a resposta chegou. Quem chama decide o que
-   fazer com a falha. */
+/* Chamada ÚNICA à ponte (ação "ai-read", ponte v2), compartilhada
+   pelo botão do detalhe (v1.18) e pelo botão do cadastro (v1.19).
+   Até a v1.30.1 a ação chamava "lerFoto"; a ponte v2 atende pelo
+   nome novo e mantém o antigo como apelido. Resolve com a leitura
+   da IA; rejeita com um Error com .code: o código de erro da
+   ponte (ai_nao_configurada — e o legado sem_chave — quando a
+   chave do Gemini ainda não foi cadastrada na ponte;
+   unauthorized, leitura_falhou…), 'resposta_invalida' quando a
+   resposta não é uma leitura válida, ou 'rede' quando nem a
+   resposta chegou. Quem chama decide o que fazer com a falha. */
 function callAiRead(photo) {
   var b64 = photo;
   var virgula = b64.indexOf(',');
   if (virgula > 0) b64 = b64.slice(virgula + 1);
   var p;
   try {
-    p = fetch(driveApiUrl('lerFoto'), {
+    p = fetch(driveApiUrl('ai-read'), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ foto: b64, mime: 'image/jpeg' })
@@ -3130,11 +3148,11 @@ function callAiRead(photo) {
     return res.json().catch(function () { return null; });
   }).then(function (body) {
     if (body && body.ok === true && body.leitura) return body.leitura;
-    var err = new Error('lerFoto');
+    var err = new Error('ai-read');
     err.code = body && body.error ? body.error : 'resposta_invalida';
     throw err;
   }, function () {
-    var err = new Error('lerFoto');
+    var err = new Error('ai-read');
     err.code = 'rede';
     throw err;
   });
@@ -3165,7 +3183,7 @@ function aiReadCurrentPhoto() {
     toast('Leitura por IA pronta — confira tudo antes de salvar.');
   }).catch(function (err) {
     var code = err && err.code;
-    if (code === 'sem_chave') {
+    if (code === 'sem_chave' || code === 'ai_nao_configurada') {
       fallback('A leitura por IA ainda não foi ativada na ponte. Usando a leitura do aparelho.');
     } else if (code === 'unauthorized') {
       fallback('❌ A ponte recusou a chave (confira em Backup → Nuvem). Usando a leitura do aparelho.');
@@ -3228,7 +3246,7 @@ function aiReadPendingPhoto() {
     toast('Leitura por IA pronta — confira tudo antes de salvar.');
   }).catch(function (err) {
     var code = err && err.code;
-    if (code === 'sem_chave') fail('A leitura por IA ainda não foi ativada na ponte.');
+    if (code === 'sem_chave' || code === 'ai_nao_configurada') fail('A leitura por IA ainda não foi ativada na ponte.');
     else if (code === 'unauthorized') fail('❌ A ponte recusou a chave (confira em Backup → Nuvem).');
     else if (code === 'rede') fail('Sem conexão com a ponte — os dados continuam como estão.');
     else fail('A leitura por IA não respondeu — os dados continuam como estão.');
@@ -3998,7 +4016,7 @@ function runAiAdd(photo, file) {
     toast('Leitura por IA pronta — confira tudo antes de salvar.');
   }).catch(function (err) {
     var code = err && err.code;
-    if (code === 'sem_chave') fallbackOcr('A leitura por IA ainda não foi ativada na ponte — lendo no aparelho.');
+    if (code === 'sem_chave' || code === 'ai_nao_configurada') fallbackOcr('A leitura por IA ainda não foi ativada na ponte — lendo no aparelho.');
     else if (code === 'unauthorized') fallbackOcr('❌ A ponte recusou a chave (confira em Backup → Nuvem) — lendo no aparelho.');
     else if (code === 'rede') fallbackOcr('Sem conexão com a ponte — lendo no aparelho.');
     else fallbackOcr('A leitura por IA não respondeu — lendo no aparelho.');
@@ -5081,7 +5099,7 @@ if (typeof module !== 'undefined' && module.exports) {
     buildBackupPayload: buildBackupPayload,
     APP_VERSION: APP_VERSION, renderVersionFooter: renderVersionFooter,
     hasTotalsMarkers: hasTotalsMarkers,
-    aiReadingToFormData: aiReadingToFormData,
+    aiReadingToFormData: aiReadingToFormData, callAiRead: callAiRead,
     extractReceiptTime: extractReceiptTime,
     normalizeStoreKey: normalizeStoreKey,
     findDuplicateReceipt: findDuplicateReceipt,
