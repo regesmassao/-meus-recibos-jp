@@ -1,4 +1,4 @@
-/* Meus Recibos JP — v1.29
+/* Meus Recibos JP — v1.30
    Tudo fica no aparelho (IndexedDB; até a v1.20 era localStorage,
    prefixo rec-). Nada é enviado a terceiros.
    A leitura de fotos (OCR) roda no aparelho com Tesseract.js (jpn).
@@ -287,8 +287,30 @@
    agora vale a ordem do groupPlaces — visitas (maior → menor),
    desempate pelo total; a barra mede visitas e o total gasto
    continua visível como informação secundária de cada lugar.
-   A aba Lugares já ordenava por visitas e não muda. */
-var APP_VERSION = '1.29';
+   A aba Lugares já ordenava por visitas e não muda.
+   v1.30 (2026-12-10): pacote de usabilidade aprovado por ele
+   ("Todas me parecem boas") pro app que ele mais usa todo dia.
+   (1) ATALHO DE TELA INICIAL "📸 Novo recibo": o manifest ganha
+   shortcuts pro deep link ?screen=add&foto=1 — abrir pelo atalho
+   cai direto no Adicionar com a câmera acionada (mesmo padrão do
+   atalho da Jornada no Salário). Se o iOS ignorar o clique
+   programático no input da foto, nada quebra: o app já abre na
+   tela certa, com o botão 📷 na frente dele. (2) DESFAZER ao
+   salvar e ao excluir: toast com botão Desfazer por alguns
+   segundos, restaurando a foto do estado anterior (itens +
+   lápides) — o padrão snapshot que ele pediu no Salário V6.2
+   ("igual Excel"). Salvar de novo ou excluir de novo troca a
+   foto guardada; um toast comum novo apaga o botão, como nos
+   outros apps. (3) CONTAS COMO BOTÕES na transferência: os
+   campos De/Pra ganham chips tocáveis com as contas dele
+   (Yucho, Wise, Nomad, Nubank, Rakuten) — tocar preenche o
+   campo, digitar outro nome continua valendo, e o chip da conta
+   escolhida fica marcado. Nome idêntico sempre é o que deixa a
+   Central cruzar a transferência com a ponte depois.
+   A caixa de confirmação das movimentações por e-mail (item 4
+   do pacote) NÃO entra: segue condicionada ao teste dos e-mails
+   dos bancos, ainda em andamento. */
+var APP_VERSION = '1.30';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -2209,6 +2231,38 @@ function transferRoute(it) {
   if (de && pra) return de + ' → ' + pra;
   return de || pra || 'Transferência';
 }
+/* v1.30: as contas dele como botões (chips) nos campos De/Pra da
+   transferência — tocar num chip preenche o campo; digitar outro
+   nome continua valendo (o campo é texto livre, como sempre).
+   Nome idêntico sempre é o que deixa a Central cruzar a
+   transferência com a ponte depois. A mesma lista vale pros
+   dois campos. Com guarda, como no resto do formulário: HTML
+   antigo em cache não tem as caixas de chips e nada quebra. */
+var ACCOUNT_CHIPS = ['Yucho', 'Wise', 'Nomad', 'Nubank', 'Rakuten'];
+var ACCOUNT_CHIP_FIELDS = [['chipsFrom', 'fFrom'], ['chipsTo', 'fTo']];
+function syncAccountChips() {
+  ACCOUNT_CHIP_FIELDS.forEach(function (pair) {
+    var box = $(pair[0]); if (!box) return;
+    var inp = $(pair[1]);
+    var val = inp ? inp.value.trim() : '';
+    box.querySelectorAll('button[data-account]').forEach(function (b) {
+      b.classList.toggle('on', !!val && b.getAttribute('data-account') === val);
+    });
+  });
+}
+function bindAccountChips() {
+  ACCOUNT_CHIP_FIELDS.forEach(function (pair) {
+    var box = $(pair[0]); if (!box) return;
+    var inp = $(pair[1]); if (!inp) return;
+    box.querySelectorAll('button[data-account]').forEach(function (b) {
+      b.onclick = function () {
+        inp.value = b.getAttribute('data-account');
+        syncAccountChips();
+      };
+    });
+    inp.addEventListener('input', syncAccountChips);
+  });
+}
 /* ============ Origem, modo de uso e ficha (v1.28) ============
    Configurações DESTE aparelho: vivem no localStorage (prefixo
    rec-), nunca entram no backup/envelope — como o link/chave da
@@ -2409,7 +2463,50 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.remove('hidden');
   clearTimeout(toastTimer);
+  clearTimeout(toastActionTimer);
   toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3200);
+}
+/* v1.30: toast com botão de ação — hoje é o Desfazer do salvar/
+   excluir. Fica mais tempo na tela (6s) pra dar tempo de tocar;
+   um toast comum novo substitui e o botão some junto. */
+var toastActionTimer = null;
+function toastAction(msg, btnLabel, onAction) {
+  var t = $('toast');
+  t.textContent = '';
+  var span = document.createElement('span');
+  span.textContent = msg;
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'toast-action';
+  btn.textContent = btnLabel;
+  btn.onclick = function () {
+    clearTimeout(toastActionTimer);
+    t.classList.add('hidden');
+    if (onAction) onAction();
+  };
+  t.appendChild(span);
+  t.appendChild(btn);
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  clearTimeout(toastActionTimer);
+  toastActionTimer = setTimeout(function () { t.classList.add('hidden'); }, 6000);
+}
+/* v1.30: foto do estado (itens + lápides) pra o Desfazer — o
+   padrão snapshot do Salário V6.2. Restaurar regrava tudo pela
+   mesma porta de sempre (saveItems grava itens e lápides na
+   mesma escrita), então o desfazer também sobe pra nuvem e
+   chega no outro aparelho como qualquer gravação. */
+function snapshotState() {
+  return {
+    items: JSON.parse(JSON.stringify(items)),
+    tombstones: JSON.parse(JSON.stringify(tombstones))
+  };
+}
+function restoreState(snap) {
+  if (!snap) return;
+  items = snap.items;
+  tombstones = snap.tombstones;
+  saveItems(items);
 }
 function showView(name) {
   ['home', 'add', 'review', 'history', 'detail', 'backup', 'places', 'place', 'costs', 'config', 'firstrun'].forEach(function (v) {
@@ -3179,6 +3276,8 @@ function openReview(data, photo, link, editId) {
      (com guarda: HTML antigo em cache não tem os campos). */
   var fFromEl = $('fFrom'); if (fFromEl) fFromEl.value = data.fromAccount || '';
   var fToEl = $('fTo'); if (fToEl) fToEl.value = data.toAccount || '';
+  /* v1.30: os chips acompanham os valores que vieram pro form. */
+  syncAccountChips();
   $('fNote').value = data.note || '';
   if (pendingLink) {
     $('fLinkBox').classList.remove('hidden');
@@ -3242,6 +3341,17 @@ function checkDuplicateForm() {
 }
 
 function saveFromForm() {
+  /* v1.30: foto do estado ANTES de mexer em qualquer coisa — é
+     ela que o Desfazer do toast restaura (item novo some; edição
+     volta ao conteúdo anterior; o mês exibido volta junto). */
+  var undoSnap = snapshotState();
+  var undoMonth = { y: viewMonth.y, m: viewMonth.m };
+  var undoSave = function () {
+    restoreState(undoSnap);
+    viewMonth = undoMonth;
+    renderHome();
+    toast('Desfeito.');
+  };
   /* v1.20: a trava vale também aqui dentro — nem um Salvar
      disparado por fora do botão (ou com o botão reabilitado na mão)
      salva um duplicado sem a liberação explícita dele. */
@@ -3303,7 +3413,7 @@ function saveFromForm() {
       }
     }
     items = items.map(function (x) { return x.id === editingId ? sanitizeItem(data) || data : x; });
-    toast('Item atualizado ✔');
+    toastAction('Item atualizado ✔', 'Desfazer', undoSave);
   } else {
     data.place = normalizePlaceName(data.store);
     /* v1.28: item novo nasce com o carimbo deste aparelho (sem
@@ -3321,7 +3431,7 @@ function saveFromForm() {
       data.branch = pendingExtracted.branch || '';
     }
     items.push(sanitizeItem(data) || data);
-    toast('Salvo ✔');
+    toastAction('Salvo ✔', 'Desfazer', undoSave);
   }
   saveItems(items);
   editingId = null; pendingPhoto = null; pendingLink = ''; pendingExtracted = null;
@@ -3336,6 +3446,10 @@ function saveFromForm() {
    Conferir e corrigir é opcional, depois, tocando no item no
    histórico (detalhe → Editar). */
 function saveExtractedItem(data, photo, link) {
+  /* v1.30: o salvamento automático da foto também ganha Desfazer
+     (fotografou o papel errado, um toque e o lançamento some). */
+  var undoSnap = snapshotState();
+  var undoMonth = { y: viewMonth.y, m: viewMonth.m };
   var item = sanitizeItem({
     id: newId(),
     type: data.type || 'recibo',
@@ -3368,7 +3482,12 @@ function saveExtractedItem(data, photo, link) {
   showView('home');
   var summary = 'Salvo ✔ ' + (item.store || TYPES[item.type]) +
     (item.amount > 0 ? ' · ' + fmtYen(item.amount) : '');
-  toast(summary + ' — se algo estiver errado, toque no item pra corrigir.');
+  toastAction(summary + ' — se algo estiver errado, toque no item pra corrigir.', 'Desfazer', function () {
+    restoreState(undoSnap);
+    viewMonth = undoMonth;
+    renderHome();
+    toast('Desfeito.');
+  });
   return item;
 }
 
@@ -4695,6 +4814,8 @@ function bindEvents() {
     b.onclick = function () { setFormType(b.getAttribute('data-type')); };
   });
   $('btnSave').onclick = saveFromForm;
+  /* v1.30: chips das contas nos campos De/Pra da transferência. */
+  bindAccountChips();
   /* v1.20 (com guarda, como os outros botões novos): a saída da
      trava de duplicado e a vigilância dos campos-chave do formulário
      — qualquer mudança em loja/data/valor/hora refaz a conferência
@@ -4773,14 +4894,21 @@ function bindEvents() {
   $('btnDelete').onclick = function () {
     var it = items.find(function (x) { return x.id === currentDetailId; });
     if (!it) return;
-    if (confirm('Excluir "' + (it.type === 'transferencia' ? transferRoute(it) : (it.store || TYPES[it.type])) + '"? Essa ação não tem volta.')) {
+    if (confirm('Excluir "' + (it.type === 'transferencia' ? transferRoute(it) : (it.store || TYPES[it.type])) + '"?')) {
+      /* v1.30: foto do estado antes de excluir — o Desfazer do
+         toast restaura o item E tira a lápide, na mesma gravação. */
+      var undoSnap = snapshotState();
       items = items.filter(function (x) { return x.id !== currentDetailId; });
       /* v1.28: a exclusão deixa a lápide na MESMA gravação — é
          ela que faz o item sumir no outro aparelho e impede a
          ressurreição por backup velho (ver applyIncomingItems). */
       addTombstone(currentDetailId);
       saveItems(items);
-      toast('Item excluído.');
+      toastAction('Item excluído.', 'Desfazer', function () {
+        restoreState(undoSnap);
+        renderHistory();
+        toast('Desfeito.');
+      });
       renderHistory();
       showView('history');
     }
@@ -4846,6 +4974,25 @@ function renderVersionFooter(doc) {
   return text;
 }
 
+/* v1.30: deep link do atalho de tela inicial "📸 Novo recibo"
+   (atalho declarado no manifest: ?screen=add&foto=1) — cai direto
+   no Adicionar e aciona a câmera, o mesmo clique do botão
+   📷 Tirar foto. Se o iOS ignorar o clique programático no input
+   da foto, nada quebra: o app já está aberto no Adicionar, com o
+   botão na frente dele. Sem os parâmetros, a abertura é a de
+   sempre e esta função não faz nada. */
+function applyDeepLink() {
+  var params = null;
+  try { params = new URLSearchParams(location.search); } catch (e) { return; }
+  if (!params || params.get('screen') !== 'add') return;
+  showView('add');
+  if (params.get('foto') === '1') {
+    aiAddMode = false;
+    var fc = $('fileCamera');
+    if (fc) { try { fc.click(); } catch (e) {} }
+  }
+}
+
 var bootPromise = null;
 function init() {
   var now = new Date();
@@ -4885,6 +5032,10 @@ function init() {
     var askFirstRun = resolveInitialMode();
     renderHome();
     showView(askFirstRun ? 'firstrun' : 'home');
+    /* v1.30: vindo do atalho "📸 Novo recibo", o deep link vence a
+       tela inicial (a pergunta de primeira abertura, quando ela
+       existe, continua vindo primeiro). */
+    if (!askFirstRun) applyDeepLink();
     autoSyncOnOpen();
     return items;
   });
@@ -4939,6 +5090,11 @@ if (typeof module !== 'undefined' && module.exports) {
     sanitizeTombstones: sanitizeTombstones, stateDigest: stateDigest,
     deviceName: deviceName, appMode: appMode, visibleItems: visibleItems,
     loadProfile: loadProfile, saveProfile: saveProfile,
-    profileAddress: profileAddress, resolveInitialMode: resolveInitialMode
+    profileAddress: profileAddress, resolveInitialMode: resolveInitialMode,
+    /* v1.30 */
+    ACCOUNT_CHIPS: ACCOUNT_CHIPS, syncAccountChips: syncAccountChips,
+    snapshotState: snapshotState, restoreState: restoreState,
+    toastAction: toastAction, applyDeepLink: applyDeepLink,
+    getTombstonesRef: function () { return tombstones; }
   };
 }
