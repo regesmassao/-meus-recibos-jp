@@ -162,11 +162,27 @@
           <button type="button" data-type="recibo">🧾 Recibo</button>
           <button type="button" data-type="conta">📄 Conta</button>
           <button type="button" data-type="promocao">🏷️ Promoção</button>
+          <button type="button" data-type="transferencia">🔁 Transferência</button>
         </div>
       </div>
-      <div class="field">
+      <div class="field" id="wrapStore">
         <label for="fStore">Loja / título</label>
         <input id="fStore" type="text" placeholder="Ex.: Gyomu Super, conta de luz…">
+      </div>
+      <!-- TRANSFERÊNCIA (v1.29): dinheiro entre as próprias contas —
+           no lugar da loja entram os campos de onde → pra onde. -->
+      <div class="field hidden" id="wrapTransfer">
+        <div class="grid2">
+          <div class="field">
+            <label for="fFrom">De onde saiu</label>
+            <input id="fFrom" type="text" placeholder="Ex.: Yucho">
+          </div>
+          <div class="field">
+            <label for="fTo">Pra onde foi</label>
+            <input id="fTo" type="text" placeholder="Ex.: Wise">
+          </div>
+        </div>
+        <p class="muted">Transferência entre as suas contas não é gasto: fica fora dos totais do mês, registrada como movimentação.</p>
       </div>
       <div class="grid2">
         <div class="field">
@@ -183,11 +199,11 @@
           <label for="fAmount">Valor (¥)</label>
           <input id="fAmount" type="number" inputmode="numeric" min="0" step="1" placeholder="0">
         </div>
-        <div class="field">
+        <div class="field" id="wrapTendered">
           <label for="fTendered">Valor pago (¥)</label>
           <input id="fTendered" type="number" inputmode="numeric" min="0" step="1" placeholder="お預かり">
         </div>
-        <div class="field">
+        <div class="field" id="wrapChange">
           <label for="fChange">Troco (¥)</label>
           <input id="fChange" type="number" inputmode="numeric" min="0" step="1" placeholder="お釣り">
         </div>
@@ -232,6 +248,7 @@
         <button type="button" data-type="recibo">🧾 Recibos</button>
         <button type="button" data-type="conta">📄 Contas</button>
         <button type="button" data-type="promocao">🏷️ Promoções</button>
+        <button type="button" data-type="transferencia">🔁 Transferências</button>
       </div>
       <div class="grid2 mt">
         <select id="filterCategory"></select>
