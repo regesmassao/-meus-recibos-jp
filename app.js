@@ -1,4 +1,4 @@
-/* Meus Recibos JP — v1.28
+/* Meus Recibos JP — v1.29
    Tudo fica no aparelho (IndexedDB; até a v1.20 era localStorage,
    prefixo rec-). Nada é enviado a terceiros.
    A leitura de fotos (OCR) roda no aparelho com Tesseract.js (jpn).
@@ -269,13 +269,31 @@
    variável --accent; dinheiro não usa essa variável),
    resposta ao toque (:active), transições fadeUp modeladas
    na Salro Central com prefers-reduced-motion, tipografia
-   (line-height 1.5, tracking do total). */
-var APP_VERSION = '1.28';
+   (line-height 1.5, tracking do total).
+   v1.29 (2026-12-10): o pacote que ele aprovou do backlog.
+   (1) TIPO "TRANSFERÊNCIA" (pedido dele, 2026-12-05): tipo
+   próprio pra dinheiro que ele move entre as PRÓPRIAS contas
+   (ex.: Yucho → Wise) — NÃO é gasto: fica FORA de todos os
+   totais (a régua dos totais só soma recibo e conta, igual à
+   promoção, que também nunca entra). Campos novos na lista
+   branca: fromAccount/toAccount (de onde → pra onde); no
+   histórico ela aparece pela rota ("Yucho → Wise"), com
+   filtro próprio, detalhe com De/Para e foto opcional pelo
+   mesmo formulário. No backup/envelope ela viaja como item
+   type "transferencia" com a rota — é assim que a Salro
+   Central a lê como movimentação entre contas, não despesa.
+   (2) TOP LUGARES por VISITAS (observação dele, 2026-12-06):
+   o cartão da Início reordenava os lugares por total gasto;
+   agora vale a ordem do groupPlaces — visitas (maior → menor),
+   desempate pelo total; a barra mede visitas e o total gasto
+   continua visível como informação secundária de cada lugar.
+   A aba Lugares já ordenava por visitas e não muda. */
+var APP_VERSION = '1.29';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
-var TYPES = { recibo: 'Recibo', conta: 'Conta', promocao: 'Promoção' };
-var TYPE_ICONS = { recibo: '🧾', conta: '📄', promocao: '🏷️' };
+var TYPES = { recibo: 'Recibo', conta: 'Conta', promocao: 'Promoção', transferencia: 'Transferência' };
+var TYPE_ICONS = { recibo: '🧾', conta: '📄', promocao: '🏷️', transferencia: '🔁' };
 
 var CONTA_KEYWORDS = ['請求', 'お支払い', 'お支払', '払込', '期限', '振込'];
 var PROMO_KEYWORDS = ['OFF', 'セール', 'クーポン', '割引'];
@@ -2173,8 +2191,23 @@ function sanitizeItem(raw) {
        quem carimba é a criação local (deviceName). Item antigo
        fica '' e não mostra etiqueta nenhuma (D1). */
     origin: typeof raw.origin === 'string' ? raw.origin.slice(0, 60) : '',
+    /* v1.29: a rota da transferência — de onde o dinheiro saiu
+       e pra onde foi, nas contas DELE (ex.: "Yucho" → "Wise").
+       Só tem valor quando type === 'transferencia'; nos outros
+       tipos fica ''. É o que a Salro Central lê no backup pra
+       enxergar a movimentação entre contas. */
+    fromAccount: typeof raw.fromAccount === 'string' ? raw.fromAccount.trim().slice(0, 60) : '',
+    toAccount: typeof raw.toAccount === 'string' ? raw.toAccount.trim().slice(0, 60) : '',
     createdAt: createdAt
   };
+}
+/* v1.29: a rota da transferência como texto — "Yucho → Wise".
+   Faltando um lado, vale o que houver; sem nada, o nome do tipo. */
+function transferRoute(it) {
+  var de = String((it && it.fromAccount) || '').trim();
+  var pra = String((it && it.toAccount) || '').trim();
+  if (de && pra) return de + ' → ' + pra;
+  return de || pra || 'Transferência';
 }
 /* ============ Origem, modo de uso e ficha (v1.28) ============
    Configurações DESTE aparelho: vivem no localStorage (prefixo
@@ -2489,16 +2522,22 @@ function renderHome() {
     ? gasBars + billBars
     : '<div class="empty">Sem lançamentos registrados neste mês.</div>';
 
-  /* --- Gráfico 2: top lugares do mês (toca → detalhe do lugar) --- */
-  var topPlaces = monthPlaces.slice().sort(function (a, b) { return b.total - a.total; }).slice(0, 5);
-  var maxPlace = topPlaces.length ? topPlaces[0].total : 0;
+  /* --- Gráfico 2: top lugares do mês (toca → detalhe do lugar) ---
+     v1.29 (observação dele, 2026-12-06): o ranking é por VISITAS,
+     não por preço — o groupPlaces já devolve nessa ordem (visitas
+     maior → menor, desempate pelo total gasto). A v1.28 reordenava
+     por total aqui, e o lugar mais caro passava na frente do mais
+     visitado. Agora a barra e o número em destaque medem visitas;
+     o total gasto continua visível, como informação secundária. */
+  var topPlaces = monthPlaces.slice(0, 5);
+  var maxVisits = topPlaces.length ? topPlaces[0].visits : 0;
   $('topPlaces').innerHTML = topPlaces.length ? topPlaces.map(function (g) {
-    var pct = maxPlace > 0 ? Math.round(g.total / maxPlace * 100) : 0;
+    var pct = maxVisits > 0 ? Math.round(g.visits / maxVisits * 100) : 0;
     return '<button type="button" class="barbtn" data-place="' + esc(g.place) + '">' +
       '<div class="catbar-top"><span>📍 ' + esc(g.place) + '</span>' +
-      '<strong>' + fmtYen(g.total) + '</strong></div>' +
+      '<strong>' + g.visits + (g.visits === 1 ? ' visita' : ' visitas') + '</strong></div>' +
       '<div class="catbar-track"><div class="catbar-fill place-fill" style="width:' + pct + '%"></div></div>' +
-      '<div class="bar-sub">' + g.visits + (g.visits === 1 ? ' visita' : ' visitas') + '</div></button>';
+      '<div class="bar-sub">' + fmtYen(g.total) + ' no total</div></button>';
   }).join('') : '<div class="empty">Nenhum lugar visitado neste mês.</div>';
 
   /* --- Gráfico 3: gasto por mês, últimos 6 (toca → vai pro mês) --- */
@@ -2558,8 +2597,11 @@ function itemRow(it, badgeHtml) {
     ? '<img class="thumb" src="' + it.photo + '" alt="">'
     : '<div class="thumb thumb-none">' + TYPE_ICONS[it.type] + '</div>';
   var amount = it.amount > 0 ? '<div class="item-amount">' + fmtYen(it.amount) + '</div>' : '';
+  /* v1.29: transferência não tem loja — o título da linha é a
+     rota (de onde → pra onde). */
+  var rowTitle = it.type === 'transferencia' ? transferRoute(it) : (it.store || TYPES[it.type]);
   return '<button type="button" class="item" data-open="' + esc(it.id) + '">' + thumb +
-    '<div class="item-main"><div class="item-title">' + esc(it.store || TYPES[it.type]) + '</div>' +
+    '<div class="item-main"><div class="item-title">' + esc(rowTitle) + '</div>' +
     '<div class="item-sub">' + sub + '</div>' + (badgeHtml || '') + '</div>' + amount + '</button>';
 }
 
@@ -2613,7 +2655,10 @@ function renderHistory() {
   var list = visibleItems().filter(function (it) {
     if (filters.type !== 'todos' && it.type !== filters.type) return false;
     if (filters.category !== 'todas' && it.category !== filters.category) return false;
-    if (filters.search && it.store.toLowerCase().indexOf(filters.search.toLowerCase()) < 0) return false;
+    /* v1.29: a busca também enxerga a rota da transferência
+       (buscar "Wise" acha a transferência, que não tem loja). */
+    if (filters.search && (it.store + ' ' + (it.fromAccount || '') + ' ' + (it.toAccount || ''))
+      .toLowerCase().indexOf(filters.search.toLowerCase()) < 0) return false;
     return true;
   }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || b.createdAt - a.createdAt; });
 
@@ -2767,7 +2812,8 @@ function renderDetail(id) {
   var it = items.find(function (x) { return x.id === id; });
   if (!it) { showView('history'); renderHistory(); return; }
   currentDetailId = id;
-  $('dTitle').textContent = TYPE_ICONS[it.type] + ' ' + (it.store || TYPES[it.type]);
+  $('dTitle').textContent = TYPE_ICONS[it.type] + ' ' +
+    (it.type === 'transferencia' ? transferRoute(it) : (it.store || TYPES[it.type]));
   var ph = $('dPhoto');
   if (it.photo) { ph.src = it.photo; ph.classList.remove('hidden'); }
   else ph.classList.add('hidden');
@@ -2792,6 +2838,11 @@ function renderDetail(id) {
     rows.push(['Situação', it.paid ? 'Paga ✅' : 'A pagar']);
   }
   if (it.type === 'promocao' && it.validUntil) rows.push(['Válida até', fmtDateBR(it.validUntil)]);
+  /* v1.29: a rota da transferência, campo a campo. */
+  if (it.type === 'transferencia') {
+    rows.push(['De', it.fromAccount || '—']);
+    rows.push(['Para', it.toAccount || '—']);
+  }
   if (it.note) rows.push(['Observações', it.note]);
   if (it.link) rows.push(['Link', it.link]);
   /* v1.28: quem lançou (aparelho/pessoa), quando o item tem carimbo. */
@@ -3087,6 +3138,14 @@ function setFormType(t) {
   $('wrapDue').classList.toggle('hidden', t !== 'conta');
   $('wrapValid').classList.toggle('hidden', t !== 'promocao');
   $('wrapCategory').classList.toggle('hidden', t !== 'recibo');
+  /* v1.29: transferência troca a loja pela rota (de onde → pra
+     onde) e esconde entregue/troco, que são coisa de recibo.
+     Com guarda, como nos outros campos: HTML antigo em cache
+     não quebra o formulário, só não mostra a rota. */
+  var wTr = $('wrapTransfer'); if (wTr) wTr.classList.toggle('hidden', t !== 'transferencia');
+  var wSt = $('wrapStore'); if (wSt) wSt.classList.toggle('hidden', t === 'transferencia');
+  var wTe = $('wrapTendered'); if (wTe) wTe.classList.toggle('hidden', t === 'transferencia');
+  var wCh = $('wrapChange'); if (wCh) wCh.classList.toggle('hidden', t === 'transferencia');
 }
 function openReview(data, photo, link, editId) {
   editingId = editId || null;
@@ -3116,6 +3175,10 @@ function openReview(data, photo, link, editId) {
   $('fCategory').value = data.category || 'Outros';
   $('fDue').value = data.dueDate || '';
   $('fValid').value = data.validUntil || '';
+  /* v1.29: a rota da transferência volta pros campos na edição
+     (com guarda: HTML antigo em cache não tem os campos). */
+  var fFromEl = $('fFrom'); if (fFromEl) fFromEl.value = data.fromAccount || '';
+  var fToEl = $('fTo'); if (fToEl) fToEl.value = data.toAccount || '';
   $('fNote').value = data.note || '';
   if (pendingLink) {
     $('fLinkBox').classList.remove('hidden');
@@ -3154,6 +3217,13 @@ function formCandidate() {
 function checkDuplicateForm() {
   var box = $('dupWarn'), btn = $('btnSave');
   if (!box || !btn) return null;
+  /* v1.29: a trava é de RECIBO duplicado — transferência entre
+     contas não é recibo e nunca é travada por ela. */
+  if (formType === 'transferencia') {
+    box.classList.add('hidden');
+    btn.disabled = false;
+    return null;
+  }
   var match = dupOverride ? null : findDuplicateReceipt(items, formCandidate(), editingId);
   if (match) {
     var txt = $('dupWarnText');
@@ -3175,7 +3245,7 @@ function saveFromForm() {
   /* v1.20: a trava vale também aqui dentro — nem um Salvar
      disparado por fora do botão (ou com o botão reabilitado na mão)
      salva um duplicado sem a liberação explícita dele. */
-  if (!dupOverride && findDuplicateReceipt(items, formCandidate(), editingId)) {
+  if (formType !== 'transferencia' && !dupOverride && findDuplicateReceipt(items, formCandidate(), editingId)) {
     checkDuplicateForm();
     toast('⚠️ Este recibo já está no histórico — confira o aviso antes de salvar.');
     return;
@@ -3188,7 +3258,9 @@ function saveFromForm() {
     type: formType,
     date: $('fDate').value || todayISO(),
     time: formTimeValue(),
-    store: $('fStore').value.trim(),
+    /* v1.29: transferência não tem loja (o campo fica escondido
+       e pode guardar texto de outro lançamento) — vai ''. */
+    store: formType === 'transferencia' ? '' : $('fStore').value.trim(),
     place: '',
     branch: '',
     phone: '',
@@ -3198,6 +3270,10 @@ function saveFromForm() {
     category: formType === 'recibo' ? $('fCategory').value : 'Outros',
     dueDate: formType === 'conta' && $('fDue').value ? $('fDue').value : null,
     validUntil: formType === 'promocao' && $('fValid').value ? $('fValid').value : null,
+    /* v1.29: a rota só existe no tipo transferência; nos outros
+       tipos vai vazia (e a lista branca descarta o resto). */
+    fromAccount: formType === 'transferencia' && $('fFrom') ? $('fFrom').value.trim() : '',
+    toAccount: formType === 'transferencia' && $('fTo') ? $('fTo').value.trim() : '',
     paid: false,
     note: $('fNote').value.trim(),
     link: pendingLink || '',
@@ -3919,7 +3995,9 @@ function exportBackup() {
    totais conferíveis. Aqui são duas planilhas:
    - "Lançamentos": todos os itens, por data; a linha final soma
      recibos + contas (promoção é vitrine, não é dinheiro gasto —
-     fica fora do total, como na tela inicial).
+     fica fora do total, como na tela inicial; transferência
+     entre as próprias contas, v1.29, também é movimentação,
+     não gasto — fora do total, com a rota na coluna da loja).
    - "Resumo mensal": por mês, gastos (recibos, pela data) e
      despesas (contas, pelo vencimento) — a MESMA regra do total
      da tela inicial, então os números batem com o app.
@@ -3938,7 +4016,8 @@ function excelSheets() {
     rows.push([
       it.date || '',
       TYPES[it.type] || it.type || '',
-      it.store || '',
+      /* v1.29: transferência não tem loja — a coluna mostra a rota. */
+      it.type === 'transferencia' ? transferRoute(it) : (it.store || ''),
       it.category || '',
       amount,
       it.type === 'conta' ? (it.dueDate || '') : (it.type === 'promocao' ? (it.validUntil || '') : ''),
@@ -4149,7 +4228,7 @@ function linkPromptText(url, key) {
     '- Link da ponte: ' + url,
     '- Chave: ' + key,
     '',
-    'COMO LER: faça GET em "' + url + '?action=read&key=' + key + '". A resposta é um JSON {ok, exists, updatedAt, data} — dentro de data vem o backup do app: {app: "recibos-jp", version, exportedAt, items, deleted}. items é a lista de registros: cada item é um recibo, uma conta com vencimento ou uma promoção fotografada, com a data do recibo (date), a data da foto (photoAt), o valor total, o local, a categoria e, nas contas, o vencimento (dueDate). deleted é a lista de lápides de exclusão: pares {id, at} dos registros que foram excluídos num aparelho.',
+    'COMO LER: faça GET em "' + url + '?action=read&key=' + key + '". A resposta é um JSON {ok, exists, updatedAt, data} — dentro de data vem o backup do app: {app: "recibos-jp", version, exportedAt, items, deleted}. items é a lista de registros: cada item é um recibo, uma conta com vencimento ou uma promoção fotografada, com a data do recibo (date), a data da foto (photoAt), o valor total, o local, a categoria e, nas contas, o vencimento (dueDate). Um item também pode ter type "transferencia" (v1.29): é dinheiro que ele moveu entre as PRÓPRIAS contas, com fromAccount (de onde saiu) e toAccount (pra onde foi) — NÃO é gasto nem receita, não entra em total nenhum; leia como movimentação entre contas. deleted é a lista de lápides de exclusão: pares {id, at} dos registros que foram excluídos num aparelho.',
     'COMO ESCREVER: primeiro leia o estado atual; aplique a alteração sobre ele; depois faça POST em "' + url + '?action=write&key=' + key + '" com o backup COMPLETO atualizado (corpo JSON, content-type text/plain). Nunca envie um backup parcial — a escrita substitui o arquivo inteiro. Confirme a escrita com um novo GET e compare o que voltou.',
     'EXCLUSÕES: preserve o campo "deleted" INTEIRO ao regravar o backup — sem ele, um registro já excluído volta a aparecer nos aparelhos. Para excluir um registro de verdade, remova o item de items E acrescente {id: <id do item>, at: <agora em ms>} à lista deleted.',
     '',
@@ -4694,7 +4773,7 @@ function bindEvents() {
   $('btnDelete').onclick = function () {
     var it = items.find(function (x) { return x.id === currentDetailId; });
     if (!it) return;
-    if (confirm('Excluir "' + (it.store || TYPES[it.type]) + '"? Essa ação não tem volta.')) {
+    if (confirm('Excluir "' + (it.type === 'transferencia' ? transferRoute(it) : (it.store || TYPES[it.type])) + '"? Essa ação não tem volta.')) {
       items = items.filter(function (x) { return x.id !== currentDetailId; });
       /* v1.28: a exclusão deixa a lápide na MESMA gravação — é
          ela que faz o item sumir no outro aparelho e impede a
@@ -4832,7 +4911,7 @@ if (typeof module !== 'undefined' && module.exports) {
     groupPlaces: groupPlaces, placeYears: placeYears,
     findAllDates: findAllDates,
     fmtYen: fmtYen, fmtDateBR: fmtDateBR, mergeImport: mergeImport,
-    sanitizeItem: sanitizeItem, CATEGORIES: CATEGORIES,
+    sanitizeItem: sanitizeItem, transferRoute: transferRoute, CATEGORIES: CATEGORIES,
     buildBackupPayload: buildBackupPayload,
     APP_VERSION: APP_VERSION, renderVersionFooter: renderVersionFooter,
     hasTotalsMarkers: hasTotalsMarkers,
