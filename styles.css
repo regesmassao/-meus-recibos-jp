@@ -87,6 +87,17 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .seg{display:flex; gap:6px; flex-wrap:wrap}
 .seg button{flex:1; padding:9px 6px; font-size:14px; white-space:nowrap}
 .seg button.on{background:var(--navy); color:var(--cream); border-color:var(--navy); font-weight:600}
+/* v1.30: chips das contas (De/Pra da transferência) — mesmo
+   padrão visual do seletor .seg: o escolhido fica em marinho. */
+.chips{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px}
+.chips button{padding:6px 12px; font-size:13px; border-radius:999px; white-space:nowrap}
+.chips button.on{background:var(--navy); color:var(--cream); border-color:var(--navy); font-weight:600}
+/* v1.30: botão de ação dentro do toast (o Desfazer). */
+.toast button.toast-action{
+  background:transparent; border:1px solid var(--cream); color:var(--cream);
+  padding:4px 14px; border-radius:999px; font-weight:700; font-size:13px;
+  margin-left:10px; white-space:nowrap; cursor:pointer;
+}
 .item{
   display:flex; gap:10px; align-items:center; width:100%; text-align:left;
   background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px;

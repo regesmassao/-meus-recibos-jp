@@ -176,10 +176,26 @@
           <div class="field">
             <label for="fFrom">De onde saiu</label>
             <input id="fFrom" type="text" placeholder="Ex.: Yucho">
+            <!-- v1.30: as contas dele como botões — tocar preenche
+                 o campo; digitar outro nome continua valendo. -->
+            <div class="chips" id="chipsFrom">
+              <button type="button" data-account="Yucho">Yucho</button>
+              <button type="button" data-account="Wise">Wise</button>
+              <button type="button" data-account="Nomad">Nomad</button>
+              <button type="button" data-account="Nubank">Nubank</button>
+              <button type="button" data-account="Rakuten">Rakuten</button>
+            </div>
           </div>
           <div class="field">
             <label for="fTo">Pra onde foi</label>
             <input id="fTo" type="text" placeholder="Ex.: Wise">
+            <div class="chips" id="chipsTo">
+              <button type="button" data-account="Yucho">Yucho</button>
+              <button type="button" data-account="Wise">Wise</button>
+              <button type="button" data-account="Nomad">Nomad</button>
+              <button type="button" data-account="Nubank">Nubank</button>
+              <button type="button" data-account="Rakuten">Rakuten</button>
+            </div>
           </div>
         </div>
         <p class="muted">Transferência entre as suas contas não é gasto: fica fora dos totais do mês, registrada como movimentação.</p>
