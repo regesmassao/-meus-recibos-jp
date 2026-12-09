@@ -309,8 +309,17 @@
    Central cruzar a transferência com a ponte depois.
    A caixa de confirmação das movimentações por e-mail (item 4
    do pacote) NÃO entra: segue condicionada ao teste dos e-mails
-   dos bancos, ainda em andamento. */
-var APP_VERSION = '1.30';
+   dos bancos, ainda em andamento.
+   v1.30.1 (2026-12-10): o atalho de tela inicial da v1.30 NÃO foi
+   reconhecido pelo iOS no aparelho já instalado dele (testado por
+   ele: o menu do toque longo no ícone não mostra o atalho — e
+   apagar/reinstalar o ícone está fora de questão). Correção: o
+   mesmo "📸 Novo recibo" vira um BOTÃO principal no topo da
+   Início, dentro do próprio app — um toque e a câmera abre, o
+   mesmo clique do botão 📷 Tirar foto, sem depender do iOS.
+   O atalho do manifest fica como está: se o iOS o reconhecer um
+   dia, os dois caminhos fazem a mesma coisa. Nada mais muda. */
+var APP_VERSION = '1.30.1';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -4778,6 +4787,12 @@ function bindEvents() {
   };
 
   $('btnCamera').onclick = function () { aiAddMode = false; $('fileCamera').click(); };
+  /* v1.30.1: botão "📸 Novo recibo" no topo da Início — o mesmo
+     clique do 📷 Tirar foto (câmera + fluxo normal da foto), sem
+     depender do atalho do iOS. Com guarda: HTML antigo em cache
+     não tem o botão e o resto do app segue funcionando. */
+  var btnHomeNovoEl = $('btnHomeNovoRecibo');
+  if (btnHomeNovoEl) btnHomeNovoEl.onclick = function () { aiAddMode = false; $('fileCamera').click(); };
   $('btnGallery').onclick = function () { aiAddMode = false; $('fileGallery').click(); };
   /* v1.22: "✨ Adicionar com IA" abre a escolha da fonte da foto;
      câmera/galeria da IA ligam o modo direto-pra-IA e reusam os
