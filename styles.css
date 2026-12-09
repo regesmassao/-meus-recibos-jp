@@ -59,6 +59,8 @@ input,select,textarea{
 label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .field{margin-bottom:12px}
 .monthnav{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px}
+/* v1.30.1: botão principal "📸 Novo recibo" no topo da Início */
+.home-cta{margin-bottom:14px}
 .monthnav button{width:44px; height:40px}
 .monthlabel{font-weight:700; font-size:17px; text-transform:capitalize}
 .total-card{background:var(--navy); color:var(--cream); border-color:var(--navy)}
