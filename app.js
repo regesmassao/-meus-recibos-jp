@@ -334,7 +334,7 @@
    obrigatória — a IA nunca salva sozinha — e, sem a ponte
    atualizada, tudo degrada pro OCR do aparelho, como antes.
    Ativação é passo dele na ponte: guia-ativar-leitura-ia.md. */
-var APP_VERSION = '1.31';
+var APP_VERSION = '1.32';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -2262,7 +2262,11 @@ function transferRoute(it) {
    transferência com a ponte depois. A mesma lista vale pros
    dois campos. Com guarda, como no resto do formulário: HTML
    antigo em cache não tem as caixas de chips e nada quebra. */
-var ACCOUNT_CHIPS = ['Yucho', 'Wise', 'Nomad', 'Nubank', 'Rakuten'];
+/* v1.32: entra o "Dinheiro vivo" (espécie) — saque é Yucho →
+   Dinheiro vivo, depósito é o caminho inverso; faltava a opção
+   (feedback dele, 2026-12-10). Vai por último pra não mexer na
+   ordem dos chips que ele já conhece. */
+var ACCOUNT_CHIPS = ['Yucho', 'Wise', 'Nomad', 'Nubank', 'Rakuten', 'Dinheiro vivo'];
 var ACCOUNT_CHIP_FIELDS = [['chipsFrom', 'fFrom'], ['chipsTo', 'fTo']];
 function syncAccountChips() {
   ACCOUNT_CHIP_FIELDS.forEach(function (pair) {
@@ -2286,6 +2290,53 @@ function bindAccountChips() {
     });
     inp.addEventListener('input', syncAccountChips);
   });
+}
+/* ============ Portas por intenção no Adicionar (v1.32) ============
+   Feedback dele (2026-12-10): a Transferência estava escondida
+   dentro do caminho "sem foto" — "qualquer um erraria". A tela
+   Adicionar organizava pelo MÉTODO (com foto / sem foto); a
+   pessoa pensa pela INTENÇÃO. Agora, ao tocar no ＋, as portas
+   aparecem de cara (🧾 Recibo · 📄 Conta · 🔁 Transferência ·
+   🏷️ Promoção) e a foto vira opção DENTRO de cada porta.
+   Os fluxos de foto/IA/QR são os mesmos de sempre (mesmos ids,
+   mesma leitura, tipo detectado pela leitura e editável na
+   revisão); o que a porta manda é o lançamento manual, que abre
+   o formulário já no tipo escolhido. Com guarda: HTML antigo em
+   cache não tem as portas e o Adicionar segue como antes. */
+var ADD_DOOR_HINTS = {
+  recibo: 'Compra do dia a dia: fotografe o recibo e o app lê pra você.',
+  conta: 'Conta com vencimento (água, luz, gás, aluguel…): fotografe o boleto ou lance na mão.',
+  transferencia: 'Dinheiro entre as suas contas (ex.: saque Yucho → Dinheiro vivo): não é gasto, fica fora dos totais.',
+  promocao: 'Panfleto ou oferta com validade: fotografe pra não perder o prazo.'
+};
+var ADD_DOOR_MANUAL = {
+  recibo: '✍️ Lançar recibo sem foto',
+  conta: '✍️ Lançar conta sem foto',
+  transferencia: '✍️ Lançar transferência sem foto',
+  promocao: '✍️ Lançar promoção sem foto'
+};
+var addDoor = 'recibo';
+function selectAddDoor(t) {
+  if (!ADD_DOOR_HINTS[t]) t = 'recibo';
+  addDoor = t;
+  var box = $('addDoors');
+  if (box) {
+    box.querySelectorAll('button[data-door]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-door') === t);
+    });
+  }
+  var hint = $('addDoorHint');
+  if (hint) hint.textContent = ADD_DOOR_HINTS[t];
+  var manual = $('btnManual');
+  if (manual) manual.textContent = ADD_DOOR_MANUAL[t];
+}
+function bindAddDoors() {
+  var box = $('addDoors');
+  if (!box) return;
+  box.querySelectorAll('button[data-door]').forEach(function (b) {
+    b.onclick = function () { selectAddDoor(b.getAttribute('data-door')); };
+  });
+  selectAddDoor(addDoor);
 }
 /* ============ Origem, modo de uso e ficha (v1.28) ============
    Configurações DESTE aparelho: vivem no localStorage (prefixo
@@ -4731,7 +4782,10 @@ function fillSelects() {
 }
 function bindEvents() {
   $('tabHome').onclick = function () { renderHome(); showView('home'); };
-  $('tabAdd').onclick = function () { showView('add'); };
+  /* v1.32: tocar no ＋ mostra as portas de cara, sempre
+     começando pelo Recibo (o lançamento mais comum) — começo
+     previsível, sem herdar a porta da vez anterior. */
+  $('tabAdd').onclick = function () { selectAddDoor('recibo'); showView('add'); };
   $('tabPlaces').onclick = function () { renderPlaces(); showView('places'); };
   $('tabHistory').onclick = function () { detailReturn = 'history'; renderHistory(); showView('history'); };
   $('tabCosts').onclick = function () { renderCosts(); showView('costs'); };
@@ -4837,8 +4891,11 @@ function bindEvents() {
   };
   $('fileCamera').onchange = function () { handlePhotoFile(this.files[0]); this.value = ''; };
   $('fileGallery').onchange = function () { handlePhotoFile(this.files[0]); this.value = ''; };
+  /* v1.32: as portas por intenção do Adicionar; o lançamento
+     manual abre o formulário já no tipo da porta escolhida. */
+  bindAddDoors();
   $('btnManual').onclick = function () {
-    openReview({ type: 'recibo', date: todayISO(), category: 'Outros' }, null, '', null);
+    openReview({ type: addDoor, date: todayISO(), category: 'Outros' }, null, '', null);
   };
   $('btnQR').onclick = startQR;
   $('btnCloseQR').onclick = stopQR;
@@ -5126,6 +5183,9 @@ if (typeof module !== 'undefined' && module.exports) {
     profileAddress: profileAddress, resolveInitialMode: resolveInitialMode,
     /* v1.30 */
     ACCOUNT_CHIPS: ACCOUNT_CHIPS, syncAccountChips: syncAccountChips,
+    /* v1.32 */
+    selectAddDoor: selectAddDoor,
+    getAddDoor: function () { return addDoor; },
     snapshotState: snapshotState, restoreState: restoreState,
     toastAction: toastAction, applyDeepLink: applyDeepLink,
     getTombstonesRef: function () { return tombstones; }
