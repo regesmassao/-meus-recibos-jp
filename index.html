@@ -126,12 +126,26 @@
     <div class="app-version"></div>
   </section>
 
-  <!-- ADICIONAR -->
+  <!-- ADICIONAR (v1.32): portas por INTENÇÃO — ao tocar no ＋,
+       os tipos aparecem de cara (🧾 Recibo · 📄 Conta ·
+       🔁 Transferência · 🏷️ Promoção) e a foto vira opção
+       DENTRO de cada porta. Antes a tela organizava pelo método
+       (com foto / sem foto) e a Transferência ficava escondida
+       atrás do "sem foto" — "qualquer um erraria" (ele,
+       2026-12-10). Os botões de foto/IA/QR são os mesmos de
+       sempre, com os mesmos ids e fluxos. -->
   <section id="view-add" class="view hidden">
     <div class="card">
-      <h2>Adicionar papel</h2>
-      <p class="muted">Tire foto de um recibo, conta ou promoção. O app lê e já salva na hora — se algo sair errado, você corrige depois tocando no item.</p>
-      <div class="stack">
+      <h2>O que você vai lançar?</h2>
+      <p class="muted">Toque no tipo primeiro. Dentro de cada um, você escolhe fotografar ou lançar na mão.</p>
+      <div class="doors" id="addDoors">
+        <button type="button" class="door on" data-door="recibo">🧾<span>Recibo</span></button>
+        <button type="button" class="door" data-door="conta">📄<span>Conta</span></button>
+        <button type="button" class="door" data-door="transferencia">🔁<span>Transferência</span></button>
+        <button type="button" class="door" data-door="promocao">🏷️<span>Promoção</span></button>
+      </div>
+      <p class="muted" id="addDoorHint">Compra do dia a dia: fotografe o recibo e o app lê pra você.</p>
+      <div class="stack" id="addDoorOptions">
         <button id="btnCamera" class="primary big" type="button">📷 Tirar foto</button>
         <button id="btnGallery" class="big" type="button">🖼️ Escolher da galeria</button>
         <button id="btnAddAI" class="big" type="button">✨ Adicionar com IA</button>
@@ -140,7 +154,7 @@
           <button id="btnGalleryAI" class="big" type="button">🖼️ Escolher da galeria pra IA</button>
         </div>
         <button id="btnQR" class="big" type="button">🔳 Ler QR Code</button>
-        <button id="btnManual" class="big" type="button">✍️ Adicionar sem foto</button>
+        <button id="btnManual" class="big" type="button">✍️ Lançar recibo sem foto</button>
       </div>
       <div id="ocrBox" class="hidden">
         <div class="muted" id="ocrStatus">Lendo a foto…</div>
@@ -178,13 +192,17 @@
             <label for="fFrom">De onde saiu</label>
             <input id="fFrom" type="text" placeholder="Ex.: Yucho">
             <!-- v1.30: as contas dele como botões — tocar preenche
-                 o campo; digitar outro nome continua valendo. -->
+                 o campo; digitar outro nome continua valendo.
+                 v1.32: entra o 💵 Dinheiro vivo nas duas fileiras
+                 (saque = Yucho → Dinheiro vivo; depósito, o
+                 caminho inverso) — faltava a opção espécie. -->
             <div class="chips" id="chipsFrom">
               <button type="button" data-account="Yucho">Yucho</button>
               <button type="button" data-account="Wise">Wise</button>
               <button type="button" data-account="Nomad">Nomad</button>
               <button type="button" data-account="Nubank">Nubank</button>
               <button type="button" data-account="Rakuten">Rakuten</button>
+              <button type="button" data-account="Dinheiro vivo">💵 Dinheiro vivo</button>
             </div>
           </div>
           <div class="field">
@@ -196,6 +214,7 @@
               <button type="button" data-account="Nomad">Nomad</button>
               <button type="button" data-account="Nubank">Nubank</button>
               <button type="button" data-account="Rakuten">Rakuten</button>
+              <button type="button" data-account="Dinheiro vivo">💵 Dinheiro vivo</button>
             </div>
           </div>
         </div>

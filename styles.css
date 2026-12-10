@@ -94,6 +94,15 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .chips{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px}
 .chips button{padding:6px 12px; font-size:13px; border-radius:999px; white-space:nowrap}
 .chips button.on{background:var(--navy); color:var(--cream); border-color:var(--navy); font-weight:600}
+/* v1.32: portas por intenção na tela Adicionar — os tipos de
+   cara ao tocar no ＋, em grade 2×2, ícone sempre com rótulo;
+   a porta escolhida fica em marinho, mesmo padrão do .seg e
+   dos chips. A foto é opção dentro da porta, não a entrada. */
+.doors{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px}
+.door{display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:16px 8px; font-size:26px; border-radius:12px}
+.door span{font-size:15px; font-weight:600}
+.door.on{background:var(--navy); color:var(--cream); border-color:var(--navy)}
 /* v1.30: botão de ação dentro do toast (o Desfazer). */
 .toast button.toast-action{
   background:transparent; border:1px solid var(--cream); color:var(--cream);
