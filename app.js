@@ -334,7 +334,7 @@
    obrigatória — a IA nunca salva sozinha — e, sem a ponte
    atualizada, tudo degrada pro OCR do aparelho, como antes.
    Ativação é passo dele na ponte: guia-ativar-leitura-ia.md. */
-var APP_VERSION = '1.32';
+var APP_VERSION = '1.33';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -1737,14 +1737,17 @@ function normalizeStoreKey(s) {
 function findDuplicateReceipt(list, cand, excludeId) {
   if (!cand || !cand.date || !(Number(cand.amount) > 0)) return null;
   var cs = normalizeStoreKey(cand.store);
-  if (!cs) return null;
+  /* v1.33: loja NÃO é mais exigida nem precisa bater igual — a IA
+     leu o mesmo recibo com nome de loja diferente e duplicou 3
+     lançamentos (2026-12-13). Data + valor iguais já avisam
+     "parece duplicado"; quem decide é ele (salvar mesmo assim). */
   var ct = typeof cand.time === 'string' ? cand.time : '';
   for (var i = 0; i < (list || []).length; i++) {
     var it = list[i];
     if (!it || (excludeId && it.id === excludeId)) continue;
     if (it.date !== cand.date) continue;
     if ((Number(it.amount) || 0) !== (Number(cand.amount) || 0)) continue;
-    if (normalizeStoreKey(it.store) !== cs) continue;
+    /* loja diferente NÃO libera: data+valor iguais = suspeito */
     var tt = typeof it.time === 'string' ? it.time : '';
     if (ct && tt && ct !== tt) continue;
     return it;
@@ -2639,8 +2642,8 @@ function renderHome() {
   if (mbEl) {
     if (monthBills.length) {
       mbEl.innerHTML =
-        '<div class="total-break"><span>Gastos (recibos)</span><strong class="' + moneyClass(gastos, 'out') + '">' + fmtYen(gastos) + '</strong></div>' +
-        '<div class="total-break"><span>Despesas (contas)</span><strong class="' + moneyClass(despesas, 'out') + '">' + fmtYen(despesas) + '</strong></div>';
+        '<button type="button" class="total-break" data-breakdown="recibo"><span>Gastos (recibos) ›</span><strong class="' + moneyClass(gastos, 'out') + '">' + fmtYen(gastos) + '</strong></button>' +
+        '<button type="button" class="total-break" data-breakdown="conta"><span>Despesas (contas) ›</span><strong class="' + moneyClass(despesas, 'out') + '">' + fmtYen(despesas) + '</strong></button>';
       mbEl.classList.remove('hidden');
     } else {
       mbEl.innerHTML = '';
@@ -2652,6 +2655,24 @@ function renderHome() {
   $('kpiPlaces').textContent = String(monthPlaces.length);
   $('kpiAvg').textContent = monthReceipts.length
     ? fmtYen(Math.round(gastos / monthReceipts.length)) : '¥0';
+  /* v1.33: tendência do total vs mês anterior — seta + cor juntas
+     (gastou menos = ↓ verde; gastou mais = ↑ vermelho). */
+  var trendEl = $('monthTrend');
+  if (trendEl) {
+    var pd = new Date(viewMonth.y, viewMonth.m - 1, 1);
+    var pk = monthKey(pd.getFullYear(), pd.getMonth());
+    var prevTotal = vis.filter(function (it) {
+      return (it.type === 'recibo' && monthKeyOf(it.date) === pk) ||
+             (it.type === 'conta' && monthKeyOf(it.dueDate || it.date) === pk);
+    }).reduce(function (sum, it) { return sum + it.amount; }, 0);
+    if (prevTotal > 0 && total !== prevTotal) {
+      var down = total < prevTotal;
+      trendEl.innerHTML = '<span class="trend ' + (down ? 'trend-down' : 'trend-up') + '">' +
+        (down ? '↓' : '↑') + ' ' + fmtYen(Math.abs(total - prevTotal)) +
+        (down ? ' a menos' : ' a mais') + ' que o mês anterior</span>';
+      trendEl.classList.remove('hidden');
+    } else { trendEl.innerHTML = ''; trendEl.classList.add('hidden'); }
+  }
 
 
 
@@ -2685,10 +2706,10 @@ function renderHome() {
   }).join('');
   var billBars = billGroups.map(function (g) {
     var pct = maxCat > 0 ? Math.round(byBill[g] / maxCat * 100) : 0;
-    return '<div class="barbtn bill-bar">' +
+    return '<button type="button" class="barbtn bill-bar" data-billcat="' + esc(g) + '">' +
       '<div class="catbar-top"><span>📄 ' + esc(g) + '</span>' +
       '<strong>' + fmtYen(byBill[g]) + '</strong></div>' +
-      '<div class="catbar-track"><div class="catbar-fill bill-fill" style="width:' + pct + '%"></div></div></div>';
+      '<div class="catbar-track"><div class="catbar-fill bill-fill" style="width:' + pct + '%"></div></div></button>';
   }).join('');
   $('catBars').innerHTML = (gasBars || billBars)
     ? gasBars + billBars
@@ -2736,13 +2757,17 @@ function renderHome() {
   var today = todayISO();
   var due = vis.filter(function (it) { return it.type === 'conta' && !it.paid; })
     .sort(function (a, b) { return String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date)); });
+  var dueTitleEl = $('dueTitle');
+  if (dueTitleEl) dueTitleEl.textContent = 'Contas a vencer' + (due.length
+    ? ' · ' + fmtYen(due.reduce(function (sum, it) { return sum + it.amount; }, 0)) : '');
   $('dueList').innerHTML = due.length ? due.slice(0, 8).map(function (it) {
     var ref = it.dueDate || it.date;
     var overdue = ref < today;
     var d = daysUntil(ref);
     var when = overdue ? 'venceu há ' + Math.abs(d) + (Math.abs(d) === 1 ? ' dia' : ' dias')
       : d === 0 ? 'vence hoje' : 'vence em ' + d + (d === 1 ? ' dia' : ' dias');
-    return itemRow(it, '<span class="badge' + (overdue ? ' overdue' : '') + '">' + when + ' • ' + fmtDateBR(ref) + '</span>');
+    return '<div class="due-row">' + itemRow(it, '<span class="badge' + (overdue ? ' overdue' : '') + '">' + when + ' • ' + fmtDateBR(ref) + '</span>') +
+      '<button type="button" class="paid-quick" data-paid-toggle="' + esc(it.id) + '">✔ Paga</button></div>';
   }).join('') : '<div class="empty">Nenhuma conta pendente. 🎉</div>';
 
   var promos = vis.filter(function (it) {
@@ -2772,7 +2797,7 @@ function itemRow(it, badgeHtml) {
   /* v1.29: transferência não tem loja — o título da linha é a
      rota (de onde → pra onde). */
   var rowTitle = it.type === 'transferencia' ? transferRoute(it) : (it.store || TYPES[it.type]);
-  return '<button type="button" class="item" data-open="' + esc(it.id) + '">' + thumb +
+  return '<button type="button" class="item receipt-card" data-open="' + esc(it.id) + '">' + thumb +
     '<div class="item-main"><div class="item-title">' + esc(rowTitle) + '</div>' +
     '<div class="item-sub">' + sub + '</div>' + (badgeHtml || '') + '</div>' + amount + '</button>';
 }
@@ -2810,16 +2835,10 @@ function renderCosts() {
   var bills = monthBills.slice().sort(function (a, b) {
     return String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date));
   });
-  $('costsFixedList').innerHTML = bills.length ? bills.map(function (it) {
-    var badge = it.dueDate ? '<span class="badge">vence ' + fmtDateBR(it.dueDate) + '</span>' : '';
-    return itemRow(it, badge);
-  }).join('') : '<div class="empty">Nenhuma conta neste mês.</div>';
-  var recs = monthReceipts.slice().sort(function (a, b) {
-    return String(b.date).localeCompare(String(a.date));
-  });
-  $('costsVarList').innerHTML = recs.length ? recs.map(function (it) {
-    return itemRow(it);
-  }).join('') : '<div class="empty">Nenhum recibo neste mês.</div>';
+  /* v1.33: a lista extensa da aba Custos SAIU — o detalhe mora
+     atrás do toque nos totais Fixos/Variáveis (histórico filtrado). */
+  $('costsFixedList').innerHTML = '<button type="button" class="big" data-breakdown="conta">Ver as contas do mês ›</button>';
+  $('costsVarList').innerHTML = '<button type="button" class="big" data-breakdown="recibo">Ver os recibos do mês ›</button>';
 }
 
 /* ============ Histórico ============ */
@@ -2838,34 +2857,47 @@ function renderHistory() {
     $('historyList').innerHTML = '<div class="card"><div class="empty">Nada por aqui ainda. Toque em ＋ Adicionar para fotografar o primeiro papel.</div></div>';
     return;
   }
-  /* Total de recibos por ano (dentro da lista já filtrada), pra linha
-     de total de cada grupo de ano. */
-  var yearTotals = {};
+  /* v1.33: histórico agrupado por NICHO (categoria), recolhível,
+     com subtotal do mês no cabeçalho do grupo — nada de lista
+     extensa corrida. Dentro do grupo, os cards. Busca/filtros
+     continuam valendo por cima (a lista já vem filtrada). */
+  var nicheOf = function (it) {
+    if (it.type === 'conta') return '📄 Contas';
+    if (it.type === 'promocao') return '🏷️ Promoções';
+    if (it.type === 'transferencia') return '🔁 Transferências';
+    return it.category || 'Outros';
+  };
+  var curKey = monthKey(viewMonth.y, viewMonth.m);
+  var groups = {}, order = [];
   list.forEach(function (it) {
-    if (it.type !== 'recibo') return;
-    var y = String(it.date || '').slice(0, 4);
-    yearTotals[y] = (yearTotals[y] || 0) + (it.amount || 0);
+    var g = nicheOf(it);
+    if (!groups[g]) { groups[g] = { items: [], monthTotal: 0 }; order.push(g); }
+    groups[g].items.push(it);
+    var refDate = it.type === 'conta' ? (it.dueDate || it.date) : it.date;
+    if (monthKeyOf(refDate) === curKey && (it.type === 'recibo' || it.type === 'conta')) {
+      groups[g].monthTotal += it.amount || 0;
+    }
   });
-  var html = '', lastYear = '';
-  list.forEach(function (it) {
-    var y = String(it.date || '').slice(0, 4);
-    if (y !== lastYear) {
-      lastYear = y;
-      html += '<div class="month-group">' + esc(y) +
-        (yearTotals[y] ? ' · total do ano: ' + fmtYen(yearTotals[y]) : '') + '</div>';
-    }
-    var badge = '';
-    if (it.type === 'conta' && it.dueDate && !it.paid) {
-      var overdue = it.dueDate < todayISO();
-      badge = '<span class="badge' + (overdue ? ' overdue' : '') + '">vence ' + fmtDateBR(it.dueDate) + '</span>';
-    }
-    if (it.type === 'promocao' && it.validUntil) {
-      var d = daysUntil(it.validUntil);
-      badge = d < 0 ? '<span class="badge">expirada</span>'
-        : '<span class="badge">faltam ' + d + (d === 1 ? ' dia' : ' dias') + '</span>';
-    }
-    html += itemRow(it, badge);
-  });
+  order.sort(function (a, b) { return groups[b].monthTotal - groups[a].monthTotal; });
+  var html = order.map(function (g) {
+    var grp = groups[g];
+    var rows = grp.items.map(function (it) {
+      var badge = '';
+      if (it.type === 'conta' && it.dueDate && !it.paid) {
+        var overdue = it.dueDate < todayISO();
+        badge = '<span class="badge' + (overdue ? ' overdue' : '') + '">vence ' + fmtDateBR(it.dueDate) + '</span>';
+      }
+      if (it.type === 'promocao' && it.validUntil) {
+        var d = daysUntil(it.validUntil);
+        badge = d < 0 ? '<span class="badge">expirada</span>'
+          : '<span class="badge">faltam ' + d + (d === 1 ? ' dia' : ' dias') + '</span>';
+      }
+      return itemRow(it, badge);
+    }).join('');
+    return '<details class="niche" open><summary><span>' + esc(g) + '</span>' +
+      '<strong>' + (grp.monthTotal ? fmtYen(grp.monthTotal) + ' no mês' : grp.items.length + (grp.items.length === 1 ? ' item' : ' itens')) +
+      '</strong></summary>' + rows + '</details>';
+  }).join('');
   $('historyList').innerHTML = html;
 }
 
@@ -3057,12 +3089,11 @@ function renderDetail(id) {
    leitura ACHOU; o que ela não achou fica como estava — e o tipo,
    a foto, a data da foto, pago/nota/link nunca mudam. */
 function rereadCurrentPhoto() {
+  /* v1.33: leitura simples (OCR local) SAIU — reler é com IA. */
+  aiReadCurrentPhoto();
+  return;
   var it = items.find(function (x) { return x.id === currentDetailId; });
   if (!it || !it.photo) return;
-  if (typeof Tesseract === 'undefined' || !Tesseract.createWorker) {
-    toast('Leitura indisponível agora — conecte-se uma vez pra baixar o leitor.');
-    return;
-  }
   var btn = $('btnReread');
   var label = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = '🔄 Lendo a foto… pode demorar'; }
@@ -3225,8 +3256,7 @@ function aiReadCurrentPhoto() {
      aparelho (o "Reler foto"), sem travar o app. */
   var fallback = function (msg) {
     restore();
-    toast(msg);
-    rereadCurrentPhoto();
+    toast(msg + ' Nada foi alterado — edite na mão se precisar.');
   };
   callAiRead(it.photo).then(function (leitura) {
     restore();
@@ -3235,13 +3265,13 @@ function aiReadCurrentPhoto() {
   }).catch(function (err) {
     var code = err && err.code;
     if (code === 'sem_chave' || code === 'ai_nao_configurada') {
-      fallback('A leitura por IA ainda não foi ativada na ponte. Usando a leitura do aparelho.');
+      fallback('A leitura por IA ainda não foi ativada na ponte.');
     } else if (code === 'unauthorized') {
-      fallback('❌ A ponte recusou a chave (confira em Backup → Nuvem). Usando a leitura do aparelho.');
+      fallback('❌ A ponte recusou a chave (confira em Backup → Nuvem).');
     } else if (code === 'rede') {
-      fallback('Sem conexão com a ponte. Usando a leitura do aparelho.');
+      fallback('Sem conexão com a ponte.');
     } else {
-      fallback('A leitura por IA não respondeu. Usando a leitura do aparelho.');
+      fallback('A leitura por IA não respondeu.');
     }
   });
 }
@@ -3311,6 +3341,7 @@ function setFormType(t) {
   var btns = $('fType').querySelectorAll('button');
   btns.forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-type') === t); });
   $('wrapDue').classList.toggle('hidden', t !== 'conta');
+  var wPaid = $('wrapPaid'); if (wPaid) wPaid.classList.toggle('hidden', t !== 'conta');
   $('wrapValid').classList.toggle('hidden', t !== 'promocao');
   $('wrapCategory').classList.toggle('hidden', t !== 'recibo');
   /* v1.29: transferência troca a loja pela rota (de onde → pra
@@ -3349,6 +3380,7 @@ function openReview(data, photo, link, editId) {
   $('fChange').value = data.change ? data.change : '';
   $('fCategory').value = data.category || 'Outros';
   $('fDue').value = data.dueDate || '';
+  var fPaidEl = $('fPaid'); if (fPaidEl) fPaidEl.checked = !!data.paid;
   $('fValid').value = data.validUntil || '';
   /* v1.29: a rota da transferência volta pros campos na edição
      (com guarda: HTML antigo em cache não tem os campos). */
@@ -3405,7 +3437,7 @@ function checkDuplicateForm() {
   if (match) {
     var txt = $('dupWarnText');
     if (txt) {
-      txt.textContent = '⚠️ Este recibo já está no histórico: ' +
+      txt.textContent = '⚠️ Parece duplicado — já existe lançamento com esta data e valor: ' +
         (match.store || 'loja') + ' · ' + fmtDateBR(match.date) +
         (match.time ? ' ' + match.time : '') + ' · ' + fmtYen(match.amount);
     }
@@ -3435,7 +3467,7 @@ function saveFromForm() {
      salva um duplicado sem a liberação explícita dele. */
   if (formType !== 'transferencia' && !dupOverride && findDuplicateReceipt(items, formCandidate(), editingId)) {
     checkDuplicateForm();
-    toast('⚠️ Este recibo já está no histórico — confira o aviso antes de salvar.');
+    toast('⚠️ Parece duplicado — confira o aviso antes de salvar.');
     return;
   }
   var amount = parseInt(String($('fAmount').value).replace(/[^0-9]/g, ''), 10);
@@ -3462,7 +3494,7 @@ function saveFromForm() {
        tipos vai vazia (e a lista branca descarta o resto). */
     fromAccount: formType === 'transferencia' && $('fFrom') ? $('fFrom').value.trim() : '',
     toAccount: formType === 'transferencia' && $('fTo') ? $('fTo').value.trim() : '',
-    paid: false,
+    paid: formType === 'conta' && $('fPaid') ? !!$('fPaid').checked : false,
     note: $('fNote').value.trim(),
     link: pendingLink || '',
     photo: pendingPhoto,
@@ -3471,7 +3503,7 @@ function saveFromForm() {
   if (editingId) {
     var old = items.find(function (x) { return x.id === editingId; });
     if (old) {
-      data.paid = old.paid; data.createdAt = old.createdAt;
+      data.createdAt = old.createdAt; /* v1.33: paga vem do interruptor do formulário */
       /* Edição sem hora no campo mantém a hora que o item já tinha
          (o campo mostra a hora do item ao abrir; isto é só a rede
          de segurança pra HTML antigo sem o campo fTime). */
@@ -4047,13 +4079,18 @@ function runAiAdd(photo, file) {
   };
   var hideStatus = function () { if (box) box.classList.add('hidden'); };
   var fallbackOcr = function (msg) {
+    /* v1.33: sem IA, NUNCA OCR silencioso — avisa e abre o
+       lançamento manual com a foto guardada pra ele preencher. */
     hideStatus();
-    toast(msg);
-    makeOcrSource(file, function (ocrSrc) { runOCR(photo, ocrSrc); });
+    toast(msg + ' Preencha na mão — a foto fica guardada.');
+    var data = { type: addDoor && addDoor !== 'transferencia' ? addDoor : 'recibo',
+      date: todayISO(), category: 'Outros', photoAt: pendingPhotoAt };
+    openReview(data, photo, '', null);
+    pendingExtracted = data;
   };
   var c = driveConfig();
   if (!c.url || !c.key) {
-    fallbackOcr('Pra ler com IA, configure a ponte da nuvem (tela Backup) — lendo no aparelho.');
+    fallbackOcr('Pra ler com IA, configure a ponte da nuvem (tela Backup).');
     return;
   }
   showStatus();
@@ -4067,10 +4104,10 @@ function runAiAdd(photo, file) {
     toast('Leitura por IA pronta — confira tudo antes de salvar.');
   }).catch(function (err) {
     var code = err && err.code;
-    if (code === 'sem_chave' || code === 'ai_nao_configurada') fallbackOcr('A leitura por IA ainda não foi ativada na ponte — lendo no aparelho.');
-    else if (code === 'unauthorized') fallbackOcr('❌ A ponte recusou a chave (confira em Backup → Nuvem) — lendo no aparelho.');
+    if (code === 'sem_chave' || code === 'ai_nao_configurada') fallbackOcr('A leitura por IA ainda não foi ativada na ponte.');
+    else if (code === 'unauthorized') fallbackOcr('❌ A ponte recusou a chave (confira em Backup → Nuvem).');
     else if (code === 'rede') fallbackOcr('Sem conexão com a ponte — lendo no aparelho.');
-    else fallbackOcr('A leitura por IA não respondeu — lendo no aparelho.');
+    else fallbackOcr('A leitura por IA não respondeu.');
   });
 }
 
@@ -4082,14 +4119,10 @@ function handlePhotoFile(file) {
     downscaleImage(file, function (dataUrl) {
       /* v1.22: vindo do "✨ Adicionar com IA", a foto vai direto pra
          IA (sem OCR no aparelho) e abre a revisão. */
-      if (aiAddMode) {
-        aiAddMode = false;
-        runAiAdd(dataUrl, file);
-        return;
-      }
-      /* v1.15: o OCR lê a cópia grande do arquivo original; o item
-         guarda a foto de 1200px de sempre. */
-      makeOcrSource(file, function (ocrSrc) { runOCR(dataUrl, ocrSrc); });
+      /* v1.33: toda foto lê com IA (atalho, botão da Início,
+         câmera e galeria) — leitura simples não existe mais. */
+      aiAddMode = false;
+      runAiAdd(dataUrl, file);
     });
   });
 }
@@ -4858,14 +4891,14 @@ function bindEvents() {
     viewMonth.m++; if (viewMonth.m > 11) { viewMonth.m = 0; viewMonth.y++; } renderCosts();
   };
 
-  $('btnCamera').onclick = function () { aiAddMode = false; $('fileCamera').click(); };
+  $('btnCamera').onclick = function () { aiAddMode = true; $('fileCamera').click(); };
   /* v1.30.1: botão "📸 Novo recibo" no topo da Início — o mesmo
      clique do 📷 Tirar foto (câmera + fluxo normal da foto), sem
      depender do atalho do iOS. Com guarda: HTML antigo em cache
      não tem o botão e o resto do app segue funcionando. */
   var btnHomeNovoEl = $('btnHomeNovoRecibo');
-  if (btnHomeNovoEl) btnHomeNovoEl.onclick = function () { aiAddMode = false; $('fileCamera').click(); };
-  $('btnGallery').onclick = function () { aiAddMode = false; $('fileGallery').click(); };
+  if (btnHomeNovoEl) btnHomeNovoEl.onclick = function () { aiAddMode = true; $('fileCamera').click(); };
+  $('btnGallery').onclick = function () { aiAddMode = true; $('fileGallery').click(); };
   /* v1.22: "✨ Adicionar com IA" abre a escolha da fonte da foto;
      câmera/galeria da IA ligam o modo direto-pra-IA e reusam os
      mesmos inputs de arquivo. Com guarda: HTML antigo em cache não
@@ -4951,6 +4984,42 @@ function bindEvents() {
       viewMonth = { y: +p[0], m: (+p[1]) - 1 };
       renderHome();
       showView('home');
+      return;
+    }
+    var pt = ev.target.closest('[data-paid-toggle]');
+    if (pt) {
+      var pit = items.find(function (x) { return x.id === pt.getAttribute('data-paid-toggle'); });
+      if (pit) { pit.paid = !pit.paid; saveItems(items);
+        toast(pit.paid ? 'Conta marcada como paga ✔' : 'Conta marcada como a pagar.');
+        renderHome(); }
+      return;
+    }
+    var bd = ev.target.closest('[data-breakdown]');
+    if (bd) {
+      filters.type = bd.getAttribute('data-breakdown'); filters.category = 'todas';
+      var fc = $('filterCategory'); if (fc) fc.value = 'todas';
+      $('filterType').querySelectorAll('button').forEach(function (x) {
+        x.classList.toggle('on', x.getAttribute('data-type') === filters.type);
+      });
+      renderHistory(); showView('history'); return;
+    }
+    var bc = ev.target.closest('[data-billcat]');
+    if (bc) {
+      filters.type = 'conta';
+      filters.category = bc.getAttribute('data-billcat') === 'Contas' ? 'todas' : bc.getAttribute('data-billcat');
+      var fc2 = $('filterCategory'); if (fc2) fc2.value = filters.category;
+      $('filterType').querySelectorAll('button').forEach(function (x) {
+        x.classList.toggle('on', x.getAttribute('data-type') === 'conta');
+      });
+      renderHistory(); showView('history'); return;
+    }
+    var kpi = ev.target.closest('[data-kpi]');
+    if (kpi) {
+      var kind = kpi.getAttribute('data-kpi');
+      if (kind === 'receipts') { filters.type = 'recibo'; filters.category = 'todas';
+        renderHistory(); showView('history'); }
+      else if (kind === 'places') { renderPlaces(); showView('places'); }
+      else toast('Ticket médio = gastos do mês ÷ nº de recibos do mês.');
       return;
     }
     var cb = ev.target.closest('[data-cat]');
@@ -5077,7 +5146,7 @@ function applyDeepLink() {
   if (!params || params.get('screen') !== 'add') return;
   showView('add');
   if (params.get('foto') === '1') {
-    aiAddMode = false;
+    aiAddMode = true; /* v1.33: atalho abre direto a leitura com IA */
     var fc = $('fileCamera');
     if (fc) { try { fc.click(); } catch (e) {} }
   }

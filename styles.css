@@ -231,3 +231,31 @@ button:active{background:#f3eddc}
   .view:not(.hidden), .overlay, .overlay-box, .toast{animation:none}
   button, .tabbar button, .item, .progress>div{transition:none}
 }
+
+/* ===== v1.33: cards, nichos, cabeçalho maior, tabular-nums ===== */
+body{font-variant-numeric:tabular-nums}
+.total-value{font-size:46px}
+.total-label{font-size:15px}
+#dueTitle{font-size:20px}
+.kpi{border:none;color:inherit;font:inherit;cursor:pointer}
+.kpi-value{font-size:22px}
+.total-break{width:100%;background:none;border:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.trend{font-weight:700;font-size:15px}
+.trend-down{color:#4ade80}
+.trend-up{color:#f87171}
+.receipt-card{border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(27,42,74,.08)}
+.receipt-card .item-title{font-size:17px}
+.receipt-card .item-sub{font-size:13px}
+.receipt-card .item-amount{font-size:19px;font-variant-numeric:tabular-nums}
+.due-row{display:flex;gap:8px;align-items:stretch}
+.due-row .receipt-card{flex:1}
+.paid-quick{flex:none;font-weight:700;color:var(--green);border-color:var(--green);border-radius:16px}
+.niche{margin-bottom:14px}
+.niche summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;
+  font-size:17px;font-weight:700;padding:12px 4px;list-style:none}
+.niche summary::-webkit-details-marker{display:none}
+.niche summary strong{font-variant-numeric:tabular-nums}
+.paid-switch{display:flex;align-items:center;gap:10px;font-size:17px;color:var(--ink);font-weight:600}
+.paid-switch input{width:26px;height:26px;accent-color:var(--green)}
+.split-box{border:none;color:inherit;font:inherit;cursor:pointer}
+.barbtn.bill-bar{cursor:pointer}
