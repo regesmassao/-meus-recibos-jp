@@ -333,8 +333,18 @@
    ✨ Ler com IA no cadastro e no detalhe), a revisão continua
    obrigatória — a IA nunca salva sozinha — e, sem a ponte
    atualizada, tudo degrada pro OCR do aparelho, como antes.
-   Ativação é passo dele na ponte: guia-ativar-leitura-ia.md. */
-var APP_VERSION = '1.33.1';
+   Ativação é passo dele na ponte: guia-ativar-leitura-ia.md.
+   v1.33.2 (2026-12-13): auditoria de sincronização (pedido dele:
+   "quando tem algo novo, envia o backup e quando não tem, toda
+   vez que entra ele puxa sozinho"). Envio com debounce, puxada na
+   abertura/volta, pendência e lápides já existiam; faltava:
+   (1) o MAIS NOVO vencer na junção — item ganha updatedAt
+   carimbado na gravação local e cópia velha da nuvem/backup
+   nunca mais sobrescreve edição mais nova (empate com pendência
+   local: local vence; foto local nunca some); (2) indicador
+   visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
+   telas. Ponte e botões manuais: intocados. */
+var APP_VERSION = '1.33.2';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -2107,8 +2117,35 @@ function bootStorage() {
    (#saveWarn), com o botão "Tentar de novo" regravando o estado
    atual. No fallback localStorage a gravação é síncrona, como
    até a v1.20, com a mesma regra: falhou, avisou. */
+/* v1.33.2: assinatura barata por item (sem a foto inteira) pra
+   detectar o que mudou numa gravação local e carimbar updatedAt. */
+var lastItemSigs = {};
+function itemSig(it) {
+  if (!it) return '';
+  var copy = {};
+  Object.keys(it).forEach(function (k) {
+    if (k !== 'photo' && k !== 'updatedAt') copy[k] = it[k];
+  });
+  return JSON.stringify(copy) + '|' + (typeof it.photo === 'string' ? it.photo.length : 0);
+}
+function refreshItemSigs(arr) {
+  lastItemSigs = {};
+  (arr || items || []).forEach(function (it) { if (it && it.id) lastItemSigs[it.id] = itemSig(it); });
+}
+function stampChangedItems(target) {
+  var now = Date.now();
+  (target || []).forEach(function (it) {
+    if (!it || !it.id) return;
+    if (lastItemSigs[it.id] !== itemSig(it)) it.updatedAt = now;
+  });
+  refreshItemSigs(target);
+}
 function saveItems(arr) {
   var target = arr || items;
+  /* v1.33.2: gravação local carimba o que mudou; aplicar a nuvem
+     só atualiza as assinaturas (o carimbo que veio é o que vale). */
+  if (autoSyncApplyingRemote) refreshItemSigs(target);
+  else stampChangedItems(target);
   /* v1.23: toda gravação agenda a subida automática (a função se
      protege sozinha: sem ponte, antes do sync de abertura ou
      enquanto aplica a nuvem, ela não faz nada). */
@@ -2247,7 +2284,12 @@ function sanitizeItem(raw) {
        enxergar a movimentação entre contas. */
     fromAccount: typeof raw.fromAccount === 'string' ? raw.fromAccount.trim().slice(0, 60) : '',
     toAccount: typeof raw.toAccount === 'string' ? raw.toAccount.trim().slice(0, 60) : '',
-    createdAt: createdAt
+    createdAt: createdAt,
+    /* v1.33.2: carimbo da última alteração LOCAL do item — é ele
+       que decide a junção (mais novo vence; cópia velha da nuvem
+       nunca sobrescreve edição mais nova). Item antigo herda o
+       createdAt. Quem carimba é o saveItems ao detectar mudança. */
+    updatedAt: Number(raw.updatedAt) || createdAt
   };
 }
 /* v1.29: a rota da transferência como texto — "Yucho → Wise".
@@ -2420,14 +2462,27 @@ function copyTextGeneric(text, okMsg) {
   } else fallback();
 }
 
-function mergeImport(existing, incoming) {
+function mergeImport(existing, incoming, opts) {
   var byId = {};
   existing.forEach(function (it) { byId[it.id] = it; });
   var added = 0, updated = 0;
   incoming.forEach(function (raw) {
     var it = sanitizeItem(raw);
     if (!it) return;
-    if (byId[it.id]) updated++; else added++;
+    var local = byId[it.id];
+    if (!local) { added++; byId[it.id] = it; return; }
+    /* v1.33.2: o MAIS NOVO vence (updatedAt). Cópia mais velha —
+       nuvem atrasada, backup antigo — nunca sobrescreve a edição
+       mais nova deste aparelho. Empate: na junção automática com
+       pendência local, o local vence (protectLocalOnTie); na
+       importação manual confirmada, vale a cópia de fora, como
+       sempre. Foto local nunca é apagada por cópia sem foto. */
+    var inAt = Number(it.updatedAt) || 0;
+    var localAt = Number(local.updatedAt) || Number(local.createdAt) || 0;
+    if (inAt < localAt) return;
+    if (inAt === localAt && opts && opts.protectLocalOnTie) return;
+    if (!it.photo && local.photo) it.photo = local.photo;
+    updated++;
     byId[it.id] = it;
   });
   return {
@@ -4379,7 +4434,7 @@ function exportExcel() {
    campo `deleted`) entra como lista vazia: compatível, e as
    lápides LOCAIS continuam valendo. `removed` no resultado
    conta quantos itens locais saíram pelas lápides. */
-function applyIncomingItems(incoming, incomingDeleted) {
+function applyIncomingItems(incoming, incomingDeleted, opts) {
   if (Array.isArray(incomingDeleted)) mergeTombstones(incomingDeleted);
   var beforeCount = items.length;
   items = items.filter(function (it) { return !isTombstoned(it.id); });
@@ -4387,7 +4442,7 @@ function applyIncomingItems(incoming, incomingDeleted) {
   var filtered = (Array.isArray(incoming) ? incoming : []).filter(function (raw) {
     return !(raw && raw.id && isTombstoned(String(raw.id)));
   });
-  var res = mergeImport(items, filtered);
+  var res = mergeImport(items, filtered, opts);
   items = res.items;
   res.removed = removed;
   /* Aplicar a nuvem não é mudança local: grava sem marcar a
@@ -4455,9 +4510,35 @@ function driveFmtWhen(ts) {
 }
 function driveRenderSync() {
   var el = $('driveSync');
-  if (!el) return;
-  el.textContent = 'Envio: ' + driveFmtWhen(localStorage.getItem('rec-driveLastUp')) +
+  if (el) el.textContent = 'Envio: ' + driveFmtWhen(localStorage.getItem('rec-driveLastUp')) +
     ' · Baixa: ' + driveFmtWhen(localStorage.getItem('rec-driveLastDown'));
+  renderSyncStatus();
+}
+/* v1.33.2: indicador visível logo abaixo do topo, em todas as
+   telas — sincronizado ou pendente sem precisar abrir o Backup.
+   Sem nuvem configurada, some (sem poluição visual). Com HTML
+   antigo em cache, o elemento é criado aqui. */
+function renderSyncStatus() {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  var el = document.getElementById('syncStatus');
+  if (!el) {
+    var main = document.querySelector && document.querySelector('main');
+    if (!main || !document.createElement) return;
+    el = document.createElement('p');
+    el.id = 'syncStatus';
+    el.className = 'sync-status hidden';
+    main.insertBefore(el, main.firstChild);
+  }
+  if (!autoSyncConfigured()) { el.textContent = ''; el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  if (autoSyncRunning) el.textContent = '☁️ Sincronizando…';
+  else if (driveIsDirty()) el.textContent = '☁️ Pendente — vai enviar sozinho';
+  else {
+    var last = Math.max(Number(localStorage.getItem('rec-driveLastUp') || 0),
+                        Number(localStorage.getItem('rec-driveLastDown') || 0));
+    el.textContent = '☁️ Sincronizado' + (last > 0
+      ? ' · ' + new Date(last).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+  }
 }
 function driveSaveConfig() {
   localStorage.setItem('rec-driveUrl', String($('driveUrl').value || '').trim());
@@ -4635,9 +4716,11 @@ var autoSyncLastPullAt = 0;     // v1.26: última puxada (throttle da volta)
    o que faltou. Sem marca, a abertura continua só baixando. */
 function markDriveDirty() {
   try { localStorage.setItem('rec-driveDirty', '1'); } catch (e) {}
+  renderSyncStatus();
 }
 function clearDriveDirty() {
   try { localStorage.removeItem('rec-driveDirty'); } catch (e) {}
+  renderSyncStatus();
 }
 function driveIsDirty() {
   try { return !!localStorage.getItem('rec-driveDirty'); } catch (e) { return false; }
@@ -4660,7 +4743,7 @@ function autoSyncConfigured() {
 /* Aplica o que veio da nuvem sem disparar nova subida. */
 function autoSyncApply(itemsIn, deletedIn) {
   autoSyncApplyingRemote = true;
-  try { return applyIncomingItems(itemsIn, deletedIn); }
+  try { return applyIncomingItems(itemsIn, deletedIn, { protectLocalOnTie: driveIsDirty() }); }
   finally { autoSyncApplyingRemote = false; }
 }
 
@@ -4686,7 +4769,8 @@ function autoSyncPull() {
 function autoSyncPush() {
   if (!autoSyncConfigured() || autoSyncRunning) return Promise.resolve(false);
   autoSyncRunning = true;
-  var finish = function (ok) { autoSyncRunning = false; return ok; };
+  renderSyncStatus();
+  var finish = function (ok) { autoSyncRunning = false; renderSyncStatus(); return ok; };
   var sentDigest = '';
   return driveFetchJson(driveApiUrl('read'), { method: 'GET' }).then(function (r) {
     var known = String(localStorage.getItem('rec-driveRemoteAt') || '');
@@ -4740,10 +4824,14 @@ function scheduleAutoSync() {
 
 /* Sobe já, se houver subida agendada (app indo pro fundo). */
 function flushAutoSync() {
-  if (!autoSyncTimer) return;
-  clearTimeout(autoSyncTimer);
-  autoSyncTimer = null;
-  autoSyncPush();
+  if (autoSyncTimer) {
+    clearTimeout(autoSyncTimer);
+    autoSyncTimer = null;
+    autoSyncPush();
+    return;
+  }
+  /* v1.33.2: pendência sem timer também sobe ao esconder o app. */
+  if (autoSyncReady && driveIsDirty() && autoSyncConfigured()) autoSyncPush();
 }
 
 /* Abertura do app (e logo após salvar link+chave): baixa e junta,
@@ -5214,6 +5302,7 @@ function init() {
       return r && typeof r === 'object' && (r.place === undefined || r.photoAt === undefined);
     });
     items = rawItems.map(sanitizeItem).filter(Boolean);
+    refreshItemSigs(items); /* v1.33.2: base pra detectar mudança local */
     if (needsMigration) saveItems(items); // grava place/branch/phone/photoAt derivados
     /* v1.28: instalação existente entra em família em silêncio;
        instalação nova de verdade (sem itens, sem ponte) vê a
@@ -5269,6 +5358,7 @@ if (typeof module !== 'undefined' && module.exports) {
     autoSyncOnReturn: autoSyncOnReturn,
     flushAutoSync: flushAutoSync, scheduleAutoSync: scheduleAutoSync,
     markDriveDirty: markDriveDirty, clearDriveDirty: clearDriveDirty,
+    renderSyncStatus: renderSyncStatus, refreshItemSigs: refreshItemSigs,
     driveIsDirty: driveIsDirty,
     getAutoSyncReady: function () { return autoSyncReady; },
     getItems: function () { return items; },
