@@ -46,7 +46,7 @@
 
   <!-- INÍCIO -->
   <section id="view-home" class="view">
-    <button id="btnHomeNovoRecibo" class="primary big home-cta" type="button">📸 Novo recibo</button>
+    <button id="btnHomeNovoRecibo" class="primary big home-cta" type="button">📸 Novo recibo (ler com IA)</button>
     <div class="monthnav">
       <button id="monthPrev" type="button" aria-label="Mês anterior">◀</button>
       <div id="monthLabel" class="monthlabel">—</div>
@@ -57,10 +57,11 @@
       <div class="total-label">Total do mês</div>
       <div id="monthTotal" class="total-value">¥0</div>
       <div id="monthBreakdown" class="hidden"></div>
+      <div id="monthTrend" class="hidden"></div>
       <div class="kpis">
-        <div class="kpi"><div class="kpi-value" id="kpiReceipts">0</div><div class="kpi-label">recibos</div></div>
-        <div class="kpi"><div class="kpi-value" id="kpiPlaces">0</div><div class="kpi-label">lugares</div></div>
-        <div class="kpi"><div class="kpi-value" id="kpiAvg">¥0</div><div class="kpi-label">ticket médio</div></div>
+        <button type="button" class="kpi" data-kpi="receipts"><div class="kpi-value" id="kpiReceipts">0</div><div class="kpi-label">recibos ›</div></button>
+        <button type="button" class="kpi" data-kpi="places"><div class="kpi-value" id="kpiPlaces">0</div><div class="kpi-label">lugares ›</div></button>
+        <button type="button" class="kpi" data-kpi="avg"><div class="kpi-value" id="kpiAvg">¥0</div><div class="kpi-label">ticket médio ›</div></button>
       </div>
     </div>
 
@@ -83,7 +84,7 @@
     </div>
 
     <div class="card">
-      <h2>Contas a vencer</h2>
+      <h2 id="dueTitle">Contas a vencer</h2>
       <div id="dueList"></div>
     </div>
 
@@ -107,8 +108,8 @@
       <div class="total-label">Total do mês</div>
       <div id="costsTotal" class="total-value">¥0</div>
       <div class="split2">
-        <div class="split-box"><div class="split-label">📄 Fixos (contas)</div><div id="costsFixed" class="split-value">¥0</div></div>
-        <div class="split-box"><div class="split-label">🧾 Variáveis (recibos)</div><div id="costsVar" class="split-value">¥0</div></div>
+        <button type="button" class="split-box" data-breakdown="conta"><div class="split-label">📄 Fixos (contas) ›</div><div id="costsFixed" class="split-value">¥0</div></div>
+        <button type="button" class="split-box" data-breakdown="recibo"><div class="split-label">🧾 Variáveis (recibos) ›</div><div id="costsVar" class="split-value">¥0</div></div>
       </div>
       <p class="muted">Fixos são as contas do mês (aluguel, gás, luz, internet…), contadas pelo vencimento. Variáveis são os recibos do dia a dia. Os dois lados somam o total do mês.</p>
     </div>
@@ -146,13 +147,8 @@
       </div>
       <p class="muted" id="addDoorHint">Compra do dia a dia: fotografe o recibo e o app lê pra você.</p>
       <div class="stack" id="addDoorOptions">
-        <button id="btnCamera" class="primary big" type="button">📷 Tirar foto</button>
-        <button id="btnGallery" class="big" type="button">🖼️ Escolher da galeria</button>
-        <button id="btnAddAI" class="big" type="button">✨ Adicionar com IA</button>
-        <div id="aiAddBox" class="stack hidden">
-          <button id="btnCameraAI" class="big" type="button">📷 Tirar foto pra IA</button>
-          <button id="btnGalleryAI" class="big" type="button">🖼️ Escolher da galeria pra IA</button>
-        </div>
+        <button id="btnCamera" class="primary big" type="button">📷 Tirar foto (ler com IA)</button>
+        <button id="btnGallery" class="big" type="button">🖼️ Escolher da galeria (ler com IA)</button>
         <button id="btnQR" class="big" type="button">🔳 Ler QR Code</button>
         <button id="btnManual" class="big" type="button">✍️ Lançar recibo sem foto</button>
       </div>
@@ -252,6 +248,10 @@
         <label for="fDue">Vencimento</label>
         <input id="fDue" type="date">
       </div>
+      <div class="field hidden" id="wrapPaid">
+        <label class="paid-switch" for="fPaid"><input id="fPaid" type="checkbox"> ✔ Conta já paga</label>
+        <p class="muted">Conta paga sai de "Contas a vencer" e continua no histórico e no total do mês.</p>
+      </div>
       <div class="field hidden" id="wrapValid">
         <label for="fValid">Válida até</label>
         <input id="fValid" type="date">
@@ -330,13 +330,12 @@
       <img id="dPhoto" class="photo-preview hidden" alt="Foto do papel">
       <dl id="dFields" class="detail-fields"></dl>
       <details id="dOcrWrap" class="ocr-text hidden">
-        <summary>Texto lido (OCR)</summary>
+        <summary>Texto lido</summary>
         <pre id="dOcrText"></pre>
       </details>
       <div class="stack mt">
         <button id="btnTogglePaid" class="big hidden" type="button">Marcar como paga</button>
-        <button id="btnReread" class="big hidden" type="button">🔄 Reler foto</button>
-        <button id="btnReadAI" class="big hidden" type="button">✨ Ler com IA</button>
+        <button id="btnReadAI" class="big hidden" type="button">✨ Reler foto com IA</button>
         <button id="btnEdit" class="primary big" type="button">Editar</button>
       </div>
       <div class="danger-zone">
@@ -488,7 +487,6 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="app.js"></script>
 </body>
