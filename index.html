@@ -65,32 +65,46 @@
       </div>
     </div>
 
-    <div class="card">
-      <h2>Distribuição do mês</h2>
+    <!-- v1.33.1 (pedido dele, 2026-12-13): os blocos da Início
+         viram CARDS em grade de 2 colunas iguais, ícone em
+         cima e rótulo embaixo — mesmo padrão dos cards de tipo
+         do Adicionar. Tocou no card, a descrição/detalhe do
+         bloco aparece logo abaixo da grade (tocar de novo
+         fecha). O cabeçalho (Total do mês) e Contas a vencer
+         continuam grandes e visíveis, fora da grade. -->
+    <div class="home-blocks">
+      <button type="button" class="home-block-card" data-homeblock="dist" aria-expanded="false"><span class="split-icon">📊</span><span class="home-block-label">Distribuição do mês ›</span><span id="hbDistValue" class="home-block-value">¥0</span></button>
+      <button type="button" class="home-block-card" data-homeblock="places" aria-expanded="false"><span class="split-icon">📍</span><span class="home-block-label">Top lugares ›</span><span id="hbPlacesValue" class="home-block-value">0 lugares</span></button>
+      <button type="button" class="home-block-card" data-homeblock="months" aria-expanded="false"><span class="split-icon">🗓️</span><span class="home-block-label">Gasto por mês ›</span><span id="hbMonthsValue" class="home-block-value">¥0</span></button>
+      <button type="button" class="home-block-card" data-homeblock="promos" aria-expanded="false"><span class="split-icon">🏷️</span><span class="home-block-label">Promoções válidas ›</span><span id="hbPromosValue" class="home-block-value">0 válidas</span></button>
+    </div>
+
+    <div class="card home-block-detail hidden" id="homeBlock-dist">
+      <h2>📊 Distribuição do mês</h2>
       <div id="catBars"></div>
       <p class="muted">Toque numa categoria pra ver os recibos dela.</p>
     </div>
 
-    <div class="card">
-      <h2>Top lugares do mês</h2>
+    <div class="card home-block-detail hidden" id="homeBlock-places">
+      <h2>📍 Top lugares do mês</h2>
       <div id="topPlaces"></div>
       <p class="muted">Toque num lugar pra abrir a agenda dele.</p>
     </div>
 
-    <div class="card">
-      <h2>Gasto por mês</h2>
+    <div class="card home-block-detail hidden" id="homeBlock-months">
+      <h2>🗓️ Gasto por mês</h2>
       <div id="monthBars"></div>
       <p class="muted">Toque num mês pra ver o painel dele.</p>
+    </div>
+
+    <div class="card home-block-detail hidden" id="homeBlock-promos">
+      <h2>🏷️ Promoções ainda válidas</h2>
+      <div id="promoList"></div>
     </div>
 
     <div class="card">
       <h2 id="dueTitle">Contas a vencer</h2>
       <div id="dueList"></div>
-    </div>
-
-    <div class="card">
-      <h2>Promoções ainda válidas</h2>
-      <div id="promoList"></div>
     </div>
 
     <div class="app-version"></div>
@@ -107,9 +121,15 @@
     <div class="card total-card">
       <div class="total-label">Total do mês</div>
       <div id="costsTotal" class="total-value">¥0</div>
+      <!-- v1.33.1: grade de 2 colunas iguais, ícone em cima e
+           rótulo embaixo — mesmo padrão dos cards de tipo do
+           Adicionar (foto dele, 2026-12-13). Antes os botões
+           fechavam com </div> e o navegador aninhava um no
+           outro: um largo/centralizado, outro estreito à
+           esquerda. -->
       <div class="split2">
-        <button type="button" class="split-box" data-breakdown="conta"><div class="split-label">📄 Fixos (contas) ›</div><div id="costsFixed" class="split-value">¥0</div></div>
-        <button type="button" class="split-box" data-breakdown="recibo"><div class="split-label">🧾 Variáveis (recibos) ›</div><div id="costsVar" class="split-value">¥0</div></div>
+        <button type="button" class="split-box" data-breakdown="conta"><span class="split-icon">📄</span><span class="split-label">Fixos (contas) ›</span><span id="costsFixed" class="split-value">¥0</span></button>
+        <button type="button" class="split-box" data-breakdown="recibo"><span class="split-icon">🧾</span><span class="split-label">Variáveis (recibos) ›</span><span id="costsVar" class="split-value">¥0</span></button>
       </div>
       <p class="muted">Fixos são as contas do mês (aluguel, gás, luz, internet…), contadas pelo vencimento. Variáveis são os recibos do dia a dia. Os dois lados somam o total do mês.</p>
     </div>

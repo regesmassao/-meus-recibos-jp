@@ -334,7 +334,7 @@
    obrigatória — a IA nunca salva sozinha — e, sem a ponte
    atualizada, tudo degrada pro OCR do aparelho, como antes.
    Ativação é passo dele na ponte: guia-ativar-leitura-ia.md. */
-var APP_VERSION = '1.33';
+var APP_VERSION = '1.33.1';
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -2641,13 +2641,16 @@ function renderHome() {
   var mbEl = $('monthBreakdown');
   if (mbEl) {
     if (monthBills.length) {
+      /* v1.33.1: mesmo padrão dos sub-cards de Custos — grade
+         de 2 colunas iguais, ícone em cima, rótulo e valor
+         embaixo (antes eram duas linhas soltas). */
       mbEl.innerHTML =
-        '<button type="button" class="total-break" data-breakdown="recibo"><span>Gastos (recibos) ›</span><strong class="' + moneyClass(gastos, 'out') + '">' + fmtYen(gastos) + '</strong></button>' +
-        '<button type="button" class="total-break" data-breakdown="conta"><span>Despesas (contas) ›</span><strong class="' + moneyClass(despesas, 'out') + '">' + fmtYen(despesas) + '</strong></button>';
-      mbEl.classList.remove('hidden');
+        '<button type="button" class="split-box" data-breakdown="recibo"><span class="split-icon">🧾</span><span class="split-label">Gastos (recibos) ›</span><span class="split-value ' + moneyClass(gastos, 'out') + '">' + fmtYen(gastos) + '</span></button>' +
+        '<button type="button" class="split-box" data-breakdown="conta"><span class="split-icon">📄</span><span class="split-label">Despesas (contas) ›</span><span class="split-value ' + moneyClass(despesas, 'out') + '">' + fmtYen(despesas) + '</span></button>';
+      mbEl.className = 'split2';
     } else {
       mbEl.innerHTML = '';
-      mbEl.classList.add('hidden');
+      mbEl.className = 'hidden';
     }
   }
   $('kpiReceipts').textContent = String(monthReceipts.length);
@@ -2781,6 +2784,18 @@ function renderHome() {
     } else badge = '<span class="badge">sem validade definida</span>';
     return itemRow(it, badge);
   }).join('') : '<div class="empty">Nenhuma promoção válida no momento.</div>';
+
+  /* v1.33.1: valor de cada card-bloco da Início — dinheiro
+     saindo em vermelho (regra de cores), contadores no texto
+     normal. O detalhe de cada bloco mora atrás do toque. */
+  var hbDist = $('hbDistValue');
+  if (hbDist) { hbDist.textContent = fmtYen(total); hbDist.className = 'home-block-value ' + moneyClass(total, 'out'); }
+  var hbPlaces = $('hbPlacesValue');
+  if (hbPlaces) hbPlaces.textContent = monthPlaces.length + (monthPlaces.length === 1 ? ' lugar' : ' lugares');
+  var hbMonths = $('hbMonthsValue');
+  if (hbMonths) { hbMonths.textContent = fmtYen(gastos); hbMonths.className = 'home-block-value ' + moneyClass(gastos, 'out'); }
+  var hbPromos = $('hbPromosValue');
+  if (hbPromos) hbPromos.textContent = promos.length + (promos.length === 1 ? ' válida' : ' válidas');
 }
 
 function itemRow(it, badgeHtml) {
@@ -4992,6 +5007,21 @@ function bindEvents() {
       if (pit) { pit.paid = !pit.paid; saveItems(items);
         toast(pit.paid ? 'Conta marcada como paga ✔' : 'Conta marcada como a pagar.');
         renderHome(); }
+      return;
+    }
+    var hb = ev.target.closest('[data-homeblock]');
+    if (hb) {
+      var hbName = hb.getAttribute('data-homeblock');
+      var hbPanel = $('homeBlock-' + hbName);
+      var hbWasOpen = hbPanel && !hbPanel.classList.contains('hidden');
+      document.querySelectorAll('.home-block-detail').forEach(function (x) { x.classList.add('hidden'); });
+      document.querySelectorAll('[data-homeblock]').forEach(function (x) {
+        x.classList.remove('on'); x.setAttribute('aria-expanded', 'false');
+      });
+      if (hbPanel && !hbWasOpen) {
+        hbPanel.classList.remove('hidden');
+        hb.classList.add('on'); hb.setAttribute('aria-expanded', 'true');
+      }
       return;
     }
     var bd = ev.target.closest('[data-breakdown]');
