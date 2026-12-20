@@ -1,7 +1,19 @@
+/* Tokens com nome de FUNÇÃO (v1.34-dev4, estudo 2026-12-20):
+   os 6 apps leem os mesmos nomes e cada um troca só o acento.
+   Recibos = Ocre Papel #B45309, só em detalhe/assinatura —
+   acento NUNCA pinta valor. Cores de dinheiro são reservadas:
+   --saldo-positivo (verde, só total/saldo) e --valor-negativo
+   (vermelho); sobre marinho valem as variantes claras.
+   Os nomes antigos (--navy/--accent/--red/--green) viram
+   apelidos dos tokens: visual igual, zero regressão. */
 :root{
-  --navy:#1b2a4a; --navy2:#24365e; --cream:#f7f3ea; --paper:#fffdf7;
-  --ink:#1c2333; --muted:#6b7280; --line:#e3ddcf; --accent:#B45309;
-  --red:#c0392b; --green:#1e7d4f; --radius:14px;
+  --saldo-positivo:#1e7d4f; --valor-negativo:#c0392b;
+  --acao-principal:#1b2a4a; --acento-do-app:#B45309;
+  --saldo-positivo-no-marinho:#4ade80; --valor-negativo-no-marinho:#f87171;
+  --navy:var(--acao-principal); --navy2:#24365e; --cream:#f7f3ea; --paper:#fffdf7;
+  --ink:#1c2333; --muted:rgba(9,24,53,.62); --line:#e3ddcf; --accent:var(--acento-do-app);
+  --red:var(--valor-negativo); --green:var(--saldo-positivo);
+  --radius:14px; --r-sm:10px; --r-md:14px; --r-pill:999px; --navy-casa:#091835; --ocre:var(--acento-do-app);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -23,7 +35,7 @@ body{
 main{max-width:640px; margin:0 auto; padding:14px 12px}
 .view.hidden,.hidden{display:none !important}
 .card{
-  background:var(--paper); border:1px solid var(--line); border-radius:var(--radius);
+  background:var(--paper); border:1px solid var(--line); border-radius:var(--r-md);
   padding:16px; margin-bottom:14px;
   box-shadow:0 1px 3px rgba(27,42,74,.06);
 }
@@ -40,21 +52,21 @@ main{max-width:640px; margin:0 auto; padding:14px 12px}
 .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px}
 .grid3 input{min-width:0}
 /* v1.20: aviso da trava de duplicado na tela de revisão */
-.dup-warn{border:1px solid #b45309; background:#fdf3e0; border-radius:10px; padding:12px; margin-bottom:12px}
+.dup-warn{border:1px solid #b45309; background:#fdf3e0; border-radius:var(--r-sm); padding:12px; margin-bottom:12px}
 .dup-warn-text{font-size:14px; font-weight:600; margin-bottom:10px}
 button:disabled{opacity:.45; cursor:not-allowed}
 button{
   font:inherit; border:1px solid var(--line); background:#fff; color:var(--ink);
-  border-radius:10px; padding:10px 14px; cursor:pointer;
+  border-radius:var(--r-sm); padding:10px 14px; cursor:pointer;
 }
-button.primary{background:var(--navy); border-color:var(--navy); color:var(--cream); font-weight:600}
+button.primary{background:var(--acao-principal); border-color:var(--acao-principal); color:var(--cream); font-weight:600}
 button.danger{background:#fff; border-color:var(--red); color:var(--red); font-weight:600}
 button.ghost{background:transparent; border-color:transparent; color:inherit}
 button.big{padding:14px; font-size:16px; width:100%}
 .topbar button.ghost{color:var(--cream); border:1px solid rgba(247,243,234,.4)}
 input,select,textarea{
   font:inherit; width:100%; padding:11px 12px;
-  border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink);
+  border:1px solid var(--line); border-radius:var(--r-sm); background:#fff; color:var(--ink);
 }
 label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .field{margin-bottom:12px}
@@ -63,6 +75,8 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .home-cta{margin-bottom:14px}
 .monthnav button{width:44px; height:40px}
 .monthlabel{font-weight:700; font-size:17px; text-transform:capitalize}
+/* v1.34-dev3: intervalo do ciclo embaixo do nome do período */
+.period-range{display:block; font-size:13px; font-weight:600; color:var(--muted); text-transform:none; margin-top:2px}
 .total-card{background:var(--navy); color:var(--cream); border-color:var(--navy)}
 .total-label{font-size:13px; opacity:.8}
 .total-value{font-size:34px; font-weight:800; margin:4px 0; letter-spacing:-0.01em}
@@ -74,25 +88,25 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
    As classes vêm de moneyClass (app.js). No cartão do total
    (fundo marinho), valem as variantes claras das mesmas cores,
    como na Salro Central. */
-.mneg{color:var(--red)}
-.mpos{color:var(--green)}
-.total-card .mneg{color:#f87171}
-.total-card .mpos{color:#4ade80}
+.mneg{color:var(--valor-negativo)}
+.mpos{color:var(--saldo-positivo)}
+.total-card .mneg{color:var(--valor-negativo-no-marinho)}
+.total-card .mpos{color:var(--saldo-positivo-no-marinho)}
 /* Detalhe (v1.24): "Excluir" discreto, separado do bloco
    principal — ação destrutiva não divide o palco com o botão
    principal (auditoria de UX, item de hierarquia de botões). */
 .danger-zone{margin-top:22px; padding-top:14px; border-top:1px solid var(--line); text-align:center}
 .catbar{margin-bottom:10px}
 .catbar-top{display:flex; justify-content:space-between; font-size:14px; margin-bottom:4px}
-.catbar-track{height:10px; background:#eee7d6; border-radius:6px; overflow:hidden}
-.catbar-fill{height:100%; background:var(--accent); border-radius:6px}
+.catbar-track{height:10px; background:#eee7d6; border-radius:var(--r-sm); overflow:hidden}
+.catbar-fill{height:100%; background:var(--acento-do-app); border-radius:var(--r-sm)}
 .seg{display:flex; gap:6px; flex-wrap:wrap}
 .seg button{flex:1; padding:9px 6px; font-size:14px; white-space:nowrap}
 .seg button.on{background:var(--navy); color:var(--cream); border-color:var(--navy); font-weight:600}
 /* v1.30: chips das contas (De/Pra da transferência) — mesmo
    padrão visual do seletor .seg: o escolhido fica em marinho. */
 .chips{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px}
-.chips button{padding:6px 12px; font-size:13px; border-radius:999px; white-space:nowrap}
+.chips button{padding:6px 12px; font-size:13px; border-radius:var(--r-pill); white-space:nowrap}
 .chips button.on{background:var(--navy); color:var(--cream); border-color:var(--navy); font-weight:600}
 /* v1.32: portas por intenção na tela Adicionar — os tipos de
    cara ao tocar no ＋, em grade 2×2, ícone sempre com rótulo;
@@ -100,31 +114,31 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
    dos chips. A foto é opção dentro da porta, não a entrada. */
 .doors{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px}
 .door{display:flex; flex-direction:column; align-items:center; gap:4px;
-  padding:16px 8px; font-size:26px; border-radius:12px}
+  padding:16px 8px; font-size:26px; border-radius:var(--r-md)}
 .door span{font-size:15px; font-weight:600}
 .door.on{background:var(--navy); color:var(--cream); border-color:var(--navy)}
 /* v1.30: botão de ação dentro do toast (o Desfazer). */
 .toast button.toast-action{
   background:transparent; border:1px solid var(--cream); color:var(--cream);
-  padding:4px 14px; border-radius:999px; font-weight:700; font-size:13px;
+  padding:4px 14px; border-radius:var(--r-pill); font-weight:700; font-size:13px;
   margin-left:10px; white-space:nowrap; cursor:pointer;
 }
 .item{
   display:flex; gap:10px; align-items:center; width:100%; text-align:left;
-  background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px;
+  background:#fff; border:1px solid var(--line); border-radius:var(--r-md); padding:10px 12px; margin-bottom:8px;
 }
-.item .thumb{width:44px; height:44px; object-fit:cover; border-radius:8px; flex:none; background:#eee}
+.item .thumb{width:44px; height:44px; object-fit:cover; border-radius:var(--r-sm); flex:none; background:#eee}
 .item .thumb-none{display:flex; align-items:center; justify-content:center; font-size:22px}
 .item-main{flex:1; min-width:0}
 .item-title{font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .item-sub{font-size:12px; color:var(--muted)}
 .item-amount{font-weight:700; white-space:nowrap}
-.badge{font-size:11px; padding:2px 7px; border-radius:20px; background:#eee7d6; color:var(--ink)}
+.badge{font-size:11px; padding:2px 7px; border-radius:var(--r-pill); background:#eee7d6; color:var(--ink)}
 .badge.overdue{background:#f8d7d2; color:var(--red); font-weight:700}
 .badge.paid{background:#d6efdf; color:var(--green); font-weight:600}
 .month-group{font-weight:700; margin:16px 2px 8px; text-transform:capitalize}
-.photo-preview{width:100%; border-radius:10px; margin-bottom:12px; border:1px solid var(--line)}
-.progress{height:8px; background:#eee7d6; border-radius:6px; overflow:hidden; margin-top:6px}
+.photo-preview{width:100%; border-radius:var(--r-sm); margin-bottom:12px; border:1px solid var(--line)}
+.progress{height:8px; background:#eee7d6; border-radius:var(--r-sm); overflow:hidden; margin-top:6px}
 .progress>div{height:100%; width:0%; background:var(--navy); transition:width .2s}
 .detail-fields{margin:0}
 .detail-fields div{display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--line)}
@@ -147,17 +161,17 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
   position:fixed; inset:0; z-index:40; background:rgba(10,15,30,.85);
   display:flex; align-items:center; justify-content:center; padding:16px;
 }
-.overlay-box{background:var(--paper); border-radius:var(--radius); padding:16px; width:100%; max-width:480px}
-.overlay-box video{width:100%; border-radius:10px; background:#000; margin-top:10px}
+.overlay-box{background:var(--paper); border-radius:var(--r-md); padding:16px; width:100%; max-width:480px}
+.overlay-box video{width:100%; border-radius:var(--r-sm); background:#000; margin-top:10px}
 .toast{
   position:fixed; left:50%; transform:translateX(-50%); bottom:100px; z-index:50;
-  background:var(--navy); color:var(--cream); padding:11px 18px; border-radius:24px;
+  background:var(--navy); color:var(--cream); padding:11px 18px; border-radius:var(--r-pill);
   font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:88vw; text-align:center;
 }
 .empty{color:var(--muted); font-size:14px; padding:6px 0}
 .notice{
   display:flex; align-items:center; justify-content:space-between; gap:10px;
-  background:#fdf6e0; border:1px solid var(--accent); border-radius:var(--radius);
+  background:#fdf6e0; border:1px solid var(--accent); border-radius:var(--r-md);
   padding:10px 14px; margin-bottom:14px; font-size:13.5px;
 }
 .notice button.ghost{color:var(--navy); font-weight:600; white-space:nowrap; padding:6px 8px}
@@ -167,16 +181,16 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .save-warn button.ghost{color:#b45309}
 /* Painel (v1.4): KPIs e gráficos tocáveis */
 .kpis{display:flex; gap:10px; margin-top:10px}
-.kpi{flex:1; background:rgba(247,243,234,.12); border-radius:10px; padding:8px 6px; text-align:center}
+.kpi{flex:1; background:rgba(247,243,234,.12); border-radius:var(--r-sm); padding:8px 6px; text-align:center}
 .kpi-value{font-size:19px; font-weight:800}
 .kpi-label{font-size:11px; opacity:.8}
 .split2{display:flex; gap:10px; margin-top:12px}
-.split-box{flex:1; background:rgba(247,243,234,.12); border-radius:10px; padding:10px 6px; text-align:center}
+.split-box{flex:1; background:rgba(247,243,234,.12); border-radius:var(--r-sm); padding:10px 6px; text-align:center}
 .split-label{font-size:12px; opacity:.85}
 .split-value{font-size:21px; font-weight:800; margin-top:2px}
 .barbtn{
   display:block; width:100%; text-align:left; background:none; border:none;
-  padding:2px 0; margin-bottom:10px; cursor:pointer; border-radius:8px;
+  padding:2px 0; margin-bottom:10px; cursor:pointer; border-radius:var(--r-sm);
 }
 .barbtn:active{background:#f3eddc}
 .bar-sub{font-size:12px; color:var(--muted); margin-top:3px}
@@ -190,7 +204,7 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .telbtn{
   display:block; text-align:center; text-decoration:none;
   background:var(--navy); color:var(--cream); font-weight:700;
-  border-radius:10px; padding:13px; margin-bottom:12px; font-size:16px;
+  border-radius:var(--r-sm); padding:13px; margin-bottom:12px; font-size:16px;
 }
 .branch-row{
   display:flex; justify-content:space-between; gap:12px;
@@ -203,7 +217,7 @@ label{display:block; font-size:13px; color:var(--muted); margin-bottom:5px}
 .ocr-text summary{color:var(--muted); font-size:13px; cursor:pointer; padding:4px 0}
 .ocr-text pre{
   white-space:pre-wrap; word-break:break-all; font-size:11px; line-height:1.5;
-  background:rgba(127,127,127,.08); border:1px solid var(--line); border-radius:8px;
+  background:rgba(127,127,127,.08); border:1px solid var(--line); border-radius:var(--r-sm);
   padding:8px; max-height:260px; overflow:auto; margin:6px 0 0;
 }
 /* v1.28 — acabamento (paleta Salro + auditoria Apple Design):
@@ -241,15 +255,15 @@ body{font-variant-numeric:tabular-nums}
 .kpi-value{font-size:22px}
 .total-break{width:100%;background:none;border:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .trend{font-weight:700;font-size:15px}
-.trend-down{color:#4ade80}
-.trend-up{color:#f87171}
-.receipt-card{border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(27,42,74,.08)}
+.trend-down{color:var(--saldo-positivo-no-marinho)}
+.trend-up{color:var(--valor-negativo-no-marinho)}
+.receipt-card{border-radius:var(--r-md);padding:14px;box-shadow:0 1px 4px rgba(27,42,74,.08)}
 .receipt-card .item-title{font-size:17px}
 .receipt-card .item-sub{font-size:13px}
 .receipt-card .item-amount{font-size:19px;font-variant-numeric:tabular-nums}
 .due-row{display:flex;gap:8px;align-items:stretch}
 .due-row .receipt-card{flex:1}
-.paid-quick{flex:none;font-weight:700;color:var(--green);border-color:var(--green);border-radius:16px}
+.paid-quick{flex:none;font-weight:700;color:var(--saldo-positivo);border-color:var(--saldo-positivo);border-radius:var(--r-md)}
 .niche{margin-bottom:14px}
 .niche summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;
   font-size:17px;font-weight:700;padding:12px 4px;list-style:none}
@@ -269,12 +283,12 @@ body{font-variant-numeric:tabular-nums}
    conteúdo, ex. ticket médio mais largo que os vizinhos). */
 .split2{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px}
 .split-box{display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:2px; min-width:0; height:100%; border-radius:12px; padding:12px 6px}
+  gap:2px; min-width:0; height:100%; border-radius:var(--r-md); padding:12px 6px}
 .split-icon{font-size:26px; line-height:1.1}
 .split-label{font-size:14px; font-weight:600; opacity:.9}
 .split-value{font-size:22px; font-weight:800; font-variant-numeric:tabular-nums}
 .kpis{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:10px}
-.kpi{min-width:0; height:100%; border-radius:12px}
+.kpi{min-width:0; height:100%; border-radius:var(--r-md)}
 .kpi-label{font-size:12px}
 
 /* v1.33.1: blocos da Início como cards (grade 2 colunas,
@@ -282,7 +296,7 @@ body{font-variant-numeric:tabular-nums}
    .doors). O detalhe abre logo abaixo da grade. */
 .home-blocks{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px}
 .home-block-card{display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:2px; min-width:0; height:100%; border-radius:12px; padding:16px 8px;
+  gap:2px; min-width:0; height:100%; border-radius:var(--r-md); padding:16px 8px;
   background:var(--paper); box-shadow:0 1px 3px rgba(27,42,74,.06)}
 .home-block-card.on{border-color:var(--navy); background:#f3eddc}
 .home-block-label{font-size:15px; font-weight:600; text-align:center}
@@ -291,3 +305,157 @@ body{font-variant-numeric:tabular-nums}
 
 /* v1.33.2: indicador de sincronização abaixo do topo */
 .sync-status{margin:8px 2px 0;font-size:12px;font-weight:600;color:var(--muted)}
+
+/* ===== v1.34-dev Futuro + anti-IA (auditoria 2026-12-17) =====
+   --muted cinza-Tailwind #6b7280 -> rgba(9,24,53,.62) da casa;
+   raios consolidados em 3 tokens (--r-sm/--r-md/--r-pill);
+   foco visível (não existia). Acento Ocre #B45309 só assina
+   (barra/aba), nunca pinta valor. */
+:focus-visible{outline:3px solid var(--acento-do-app); outline-offset:2px}
+.pct{font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap}
+.total-card .pct{color:rgba(247,243,234,.75)}
+.split-pct{font-size:12px; opacity:.85}
+.futuro-hero-sub{font-size:14px; opacity:.92; margin-top:4px}
+.tabbar button{font-size:18px}
+.tabbar button span{font-size:10px}
+.tabbar button.on{box-shadow:inset 0 3px 0 var(--acento-do-app)}
+#futuroDetalhe h3{font-size:16px; margin:18px 0 8px}
+
+/* ===== Redistribuição celular 2026-12-20 (cópia adiantada) =====
+   Cara de nota/conta: creme dominante, marinho médio, dourado
+   pequeno, acento Ocre Papel #B45309 só em detalhe/ação.
+   Sem vidro, sem gradiente. Acento nunca pinta valor. */
+:root{--gold:#c9a227; --tabbar-h:68px}
+body{padding-bottom:calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom))}
+/* 5 abas, ＋ grande no centro (zona do polegar) */
+.tabbar{align-items:stretch; overflow:visible}
+.tabbar button{font-size:21px; padding:10px 0 8px; min-height:var(--tabbar-h)}
+.tabbar button span{font-size:12px; font-weight:600}
+.tabbar button.add{flex:1.15; opacity:1; padding-top:0}
+.tabbar button.add .add-icon{
+  display:flex; align-items:center; justify-content:center;
+  width:54px; height:54px; margin-top:-20px; border-radius:50%;
+  background:var(--acento-do-app); color:#fff7e8; font-size:30px; font-weight:700;
+  border:3px solid var(--cream); box-shadow:0 3px 8px rgba(27,42,74,.28);
+}
+.tabbar button.add.on .add-icon{background:var(--navy); color:var(--cream)}
+/* Início: quadradinhos de vencimento */
+.due-squares{display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px}
+.due-square{
+  width:38px; height:38px; padding:0; border-radius:8px; flex:none;
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; font-weight:800; color:#fff7e8; border:2px solid transparent;
+}
+.due-square.sq-overdue{background:var(--red)}
+.due-square.sq-today{background:var(--navy); border-color:var(--gold)}
+.due-square.sq-soon{background:var(--accent)}
+.due-square.more{background:#eee7d6; color:var(--ink); font-size:12px}
+.due-legend{display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin:0 0 10px}
+.due-legend .sq{width:12px; height:12px; border-radius:3px; display:inline-block; flex:none}
+.sq-overdue{background:var(--red)} .sq-today{background:var(--navy); outline:2px solid var(--gold)}
+.sq-soon{background:var(--accent)} .sq-conta{background:var(--navy)}
+.sq-parcela{background:var(--accent)} .sq-paid{background:var(--green)}
+/* recompensa simples ao salvar: pulso curto do total (sem casino) */
+@keyframes totalPulse{0%{transform:scale(1)}40%{transform:scale(1.025)}100%{transform:scale(1)}}
+.total-value.pulse{animation:totalPulse .25s ease; transform-origin:left center}
+/* Histórico: busca fixa no topo + Lugares janelinha */
+.history-tools{position:sticky; top:env(safe-area-inset-top); z-index:25}
+.history-search{margin-bottom:10px}
+.history-search input{min-height:50px; font-size:17px}
+.places-window{font-weight:700; min-height:46px}
+.month-group-head{display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap}
+.month-group-head .pct{color:var(--muted)}
+/* Revisão IA: campos grandes, um por linha, salvar fixo no polegar */
+.review-view .field{margin-bottom:16px}
+.review-view label{font-size:15px; font-weight:600; color:var(--ink)}
+.review-view input,.review-view select,.review-view textarea{
+  min-height:54px; font-size:17px; padding:14px 12px;
+}
+.review-view .seg button{min-height:50px; font-size:15px}
+.review-actions{
+  position:sticky; z-index:16;
+  bottom:calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
+  background:var(--paper); border:1px solid var(--line); border-radius:var(--r-md);
+  padding:10px; box-shadow:0 4px 14px rgba(27,42,74,.16);
+}
+.review-actions button{min-height:56px}
+/* Futuro: calendário pequeno de quadradinhos */
+.futuro-calendar-card h2{margin:0; font-size:17px; text-transform:capitalize}
+.futuro-calendar{display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin:10px 0}
+.cal-head{text-align:center; font-size:11px; font-weight:700; color:var(--muted); padding:2px 0}
+.cal-day{
+  aspect-ratio:1; min-height:40px; padding:3px 2px; border-radius:8px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  background:#fff; font-size:14px; font-weight:700;
+}
+.cal-day.empty{background:transparent; border-color:transparent}
+.cal-day.today{outline:2px solid var(--gold); outline-offset:-2px}
+.cal-day.selected{border-color:var(--navy); background:#f3eddc}
+.cal-marks{display:flex; gap:2px; min-height:8px}
+.cal-mark{width:8px; height:8px; border-radius:2px; display:block}
+.cal-mark.sq-overdue{background:var(--red)} .cal-mark.sq-conta{background:var(--navy)}
+.cal-mark.sq-parcela{background:var(--accent)} .cal-mark.sq-paid{background:var(--green)}
+/* Futuro: próximo compromisso fixo acima das abas */
+.futuro-next-spacer{height:86px}
+.futuro-next{
+  position:fixed; left:12px; right:12px; z-index:18;
+  bottom:calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
+  max-width:616px; margin:0 auto;
+  display:flex; align-items:center; gap:10px;
+  background:var(--navy); color:var(--cream);
+  border-radius:var(--r-md); padding:10px 12px;
+  box-shadow:0 4px 14px rgba(27,42,74,.3);
+}
+.futuro-next-main{flex:1; min-width:0}
+.futuro-next-label{font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--gold)}
+.futuro-next-title{font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.futuro-next-sub{font-size:12px; opacity:.88}
+.futuro-next .paid-quick{background:var(--cream); color:var(--navy); border-color:var(--cream); min-height:48px; padding:10px 14px}
+@media (prefers-reduced-motion: reduce){
+  .total-value.pulse{animation:none}
+}
+
+/* ===== v1.34-dev4: caixa de decisão + rodapé que fecha =====
+   Estudo 2026-12-20 (mecanismos modelados, nada copiado):
+   pendência vira pergunta curta com 2 botões grandes; resolveu,
+   o ✓ se desenha em ~200ms e a % de contas pagas sobe.
+   Movimento 100–350ms, sem confete; reduced-motion desliga. */
+.decision-card{
+  border:2px solid var(--acento-do-app); border-radius:var(--r-md);
+  background:var(--paper); padding:14px; margin-bottom:10px;
+}
+.decision-question{margin:0 0 4px; font-size:17px; line-height:1.45}
+.decision-sub{margin:4px 0 0; font-size:13px; color:var(--muted)}
+.decision-progress{height:8px; background:#eee7d6; border-radius:var(--r-pill); overflow:hidden; margin-top:10px}
+.decision-progress>div{height:100%; background:var(--acao-principal); border-radius:var(--r-pill); transition:width .25s ease}
+.decision-actions{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px}
+.decision-actions button{min-height:56px; font-size:16px; font-weight:700; border-radius:var(--r-md)}
+.decision-paid{background:var(--acao-principal); border-color:var(--acao-principal); color:var(--cream)}
+.decision-snooze{background:#fff; border-color:var(--acao-principal); color:var(--acao-principal)}
+.decision-done-card{text-align:center; padding:18px 14px}
+.decision-check{width:52px; height:52px; display:block; margin:0 auto}
+.decision-check path{
+  fill:none; stroke:var(--acento-do-app); stroke-width:5;
+  stroke-linecap:round; stroke-linejoin:round;
+  stroke-dasharray:40; stroke-dashoffset:40;
+  animation:decisionDraw .2s ease forwards;
+}
+@keyframes decisionDraw{to{stroke-dashoffset:0}}
+@keyframes decisionGrow{from{width:var(--de,0%)}}
+.decision-progress>div.sobe{animation:decisionGrow .25s ease}
+.decision-done{margin:6px 0 0; font-size:17px}
+/* Rodapé que fecha: marinho da casa, isotipo SOZINHO (sem
+   "Salro" ao lado), frase da casa e a versão conferível. */
+.app-version{
+  background:var(--navy-casa); color:#fbe5bf; border-radius:var(--r-md);
+  padding:18px 14px 20px; margin-top:6px;
+}
+.salro-footer img{height:56px; width:auto; display:block; margin:0 auto 8px}
+body.salro-valores-ocultos .salro-footer img{filter:none}
+.salro-footer-phrase{font-size:15px; font-weight:600; color:#fbe5bf}
+.salro-footer-version{font-size:12px; color:rgba(251,229,191,.75); margin-top:4px}
+@media (prefers-reduced-motion: reduce){
+  .decision-check path{animation:none; stroke-dashoffset:0}
+  .decision-progress>div{transition:none}
+  .decision-progress>div.sobe{animation:none}
+}
