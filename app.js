@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.34.0'; /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo editável + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.34.1'; /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -430,6 +430,27 @@ function cycleCloseDay() {
     var n = parseInt(localStorage.getItem('rec-cycleCloseDay'), 10);
     return (n >= 1 && n <= 31) ? n : null;
   } catch (e) { return null; }
+}
+/* v1.34.1 (correção dele, 2026-12-20): o INÍCIO também é campo
+   editável e explícito em Ajustes, não só derivado. Os dois
+   campos andam ligados — início é o dia seguinte ao fechamento
+   (26→25, 1→31, 31→30) — porque é isso que garante o ano
+   inteiro sem buraco e sem dobra: cada dia cai em exatamente um
+   período. Mexeu num campo, o outro acompanha na hora, com o
+   exemplo ao vivo antes de salvar. O dia de início fica salvo
+   em rec-cycleStartDay (só neste aparelho, igual ao fechamento);
+   quem já tinha só o fechamento salvo (v1.34.0) vê o início
+   preenchido a partir dele, sem perder nada. */
+function cycleStartDayForClose(D) { return D >= 31 ? 1 : D + 1; }
+function cycleCloseDayForStart(S) { return S <= 1 ? 31 : S - 1; }
+function cycleStartDay() {
+  var D = cycleCloseDay();
+  if (!D) return null;
+  try {
+    var n = parseInt(localStorage.getItem('rec-cycleStartDay'), 10);
+    if (n >= 1 && n <= 31 && cycleCloseDayForStart(n) === D) return n;
+  } catch (e) {}
+  return cycleStartDayForClose(D);
 }
 function lastDayOfMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
 /* Dia em que o ciclo fecha no mês (y, m 0..11) com fechamento D. */
@@ -5178,6 +5199,8 @@ function renderConfig() {
   if (dn) dn.value = deviceName();
   var cd = $('cfgCycleDay');
   if (cd) cd.value = cycleCloseDay() || '';
+  var cs = $('cfgCycleStartDay');
+  if (cs) cs.value = cycleStartDay() || '';
   renderCycleExample();
   var p = loadProfile();
   Object.keys(PROFILE_INPUTS).forEach(function (f) {
@@ -5188,32 +5211,49 @@ function renderConfig() {
 /* Exemplo ao vivo do campo do ciclo (⚙️ Ajustes): mostra o
    período de agora com o dia digitado, antes de salvar — a
    pessoa confere com os próprios olhos o que vai somar. */
-function renderCycleExample() {
-  var el = $('cfgCycleExample'), input = $('cfgCycleDay');
+function renderCycleExample(source) {
+  var el = $('cfgCycleExample'), input = $('cfgCycleDay'), startInput = $('cfgCycleStartDay');
   if (!el || !input) return;
+  /* Campo que a pessoa mexeu manda; o outro acompanha. */
+  if (source === 'start' && startInput) {
+    var sv = parseInt(startInput.value, 10);
+    if (sv >= 1 && sv <= 31) input.value = cycleCloseDayForStart(sv);
+    else if (!String(startInput.value).trim()) input.value = '';
+  } else if (source === 'close' && startInput) {
+    var cv = parseInt(input.value, 10);
+    if (cv >= 1 && cv <= 31) startInput.value = cycleStartDayForClose(cv);
+    else if (!String(input.value).trim()) startInput.value = '';
+  }
   var v = parseInt(input.value, 10);
   if (!(v >= 1 && v <= 31)) {
-    el.textContent = 'Sem dia escolhido: vale o mês do calendário, do dia 1 ao último dia do mês.';
+    el.textContent = 'Sem dias escolhidos: vale o mês do calendário, do dia 1 ao último dia do mês.';
     return;
   }
   var key = periodKeyOf(todayISO(), v);
   var r = periodRange(+key.slice(0, 4), +key.slice(5, 7) - 1, v);
-  el.textContent = 'Exemplo: fechando no dia ' + v + ', o período de agora vai de ' +
+  el.textContent = 'Exemplo: começando no dia ' + cycleStartDayForClose(v) +
+    ' e fechando no dia ' + v + ', o período de agora vai de ' +
     (+r.start.slice(8, 10)) + ' de ' + MONTH_NAMES[+r.start.slice(5, 7) - 1] + ' a ' +
     (+r.end.slice(8, 10)) + ' de ' + MONTH_NAMES[+r.end.slice(5, 7) - 1] +
-    '. Um gasto do dia seguinte ao fechamento já entra no período seguinte.';
+    '. Um gasto do dia de início já entra no período novo.';
 }
 /* Salva (ou limpa, v = null) o dia do ciclo neste aparelho e
    volta pro período de agora, pra pessoa ver o total novo. */
 function setCycleCloseDay(v) {
   try {
-    if (v) localStorage.setItem('rec-cycleCloseDay', String(v));
-    else localStorage.removeItem('rec-cycleCloseDay');
+    if (v) {
+      localStorage.setItem('rec-cycleCloseDay', String(v));
+      localStorage.setItem('rec-cycleStartDay', String(cycleStartDayForClose(v)));
+    } else {
+      localStorage.removeItem('rec-cycleCloseDay');
+      localStorage.removeItem('rec-cycleStartDay');
+    }
   } catch (e) {}
   viewMonth = periodOfDate(todayISO());
   renderConfig();
   renderHome();
-  toast(v ? 'Ciclo fechando no dia ' + v + ' ✔ Os totais agora somam nesse período.'
+  toast(v ? 'Seu mês: começa dia ' + cycleStartDayForClose(v) + ', fecha dia ' + v +
+            ' ✔ Os totais agora somam nesse período.'
           : 'Voltou pro mês do calendário (dia 1 ao último dia) ✔');
 }
 function setAppMode(mode) {
@@ -5266,17 +5306,26 @@ function bindEvents() {
   if (cfgModeI) cfgModeI.onclick = function () { setAppMode('individual'); };
   /* v1.34-dev3: campo do ciclo (com guarda, HTML antigo em cache). */
   var cfgCycleDayEl = $('cfgCycleDay');
-  if (cfgCycleDayEl) cfgCycleDayEl.addEventListener('input', renderCycleExample);
+  if (cfgCycleDayEl) cfgCycleDayEl.addEventListener('input', function () { renderCycleExample('close'); });
+  var cfgCycleStartEl = $('cfgCycleStartDay');
+  if (cfgCycleStartEl) cfgCycleStartEl.addEventListener('input', function () { renderCycleExample('start'); });
   var cfgSaveCycleEl = $('cfgSaveCycle');
   if (cfgSaveCycleEl) cfgSaveCycleEl.onclick = function () {
-    var raw = String(($('cfgCycleDay') || {}).value || '').trim();
-    if (!raw) { setCycleCloseDay(null); return; }
-    var v = parseInt(raw, 10);
-    if (!(v >= 1 && v <= 31) || String(v) !== raw.replace(/^0+/, '')) {
-      toast('Digite um dia de 1 a 31 — ou deixe vazio pro mês do calendário.');
+    var rawClose = String(($('cfgCycleDay') || {}).value || '').trim();
+    var rawStart = String(($('cfgCycleStartDay') || {}).value || '').trim();
+    if (!rawClose && !rawStart) { setCycleCloseDay(null); return; }
+    var v = parseInt(rawClose, 10), s = parseInt(rawStart, 10);
+    var closeOk = v >= 1 && v <= 31 && String(v) === rawClose.replace(/^0+/, '');
+    var startOk = s >= 1 && s <= 31 && String(s) === rawStart.replace(/^0+/, '');
+    if (rawStart && !startOk || rawClose && !closeOk) {
+      toast('Digite dias de 1 a 31 — ou deixe vazio pro mês do calendário.');
       return;
     }
-    setCycleCloseDay(v);
+    if (startOk && closeOk && cycleCloseDayForStart(s) !== v) {
+      toast('O início é o dia seguinte ao fechamento (ex.: começa 26, fecha 25). Ajuste um dos dois.');
+      return;
+    }
+    setCycleCloseDay(closeOk ? v : cycleCloseDayForStart(s));
   };
   var cfgClearCycleEl = $('cfgClearCycle');
   if (cfgClearCycleEl) cfgClearCycleEl.onclick = function () { setCycleCloseDay(null); };
@@ -5787,7 +5836,10 @@ if (typeof module !== 'undefined' && module.exports) {
     toastAction: toastAction, applyDeepLink: applyDeepLink,
     getTombstonesRef: function () { return tombstones; },
     /* v1.34-dev3: ciclo editável */
-    cycleCloseDay: cycleCloseDay, periodKeyOf: periodKeyOf,
+    cycleCloseDay: cycleCloseDay, cycleStartDay: cycleStartDay,
+    cycleStartDayForClose: cycleStartDayForClose,
+    cycleCloseDayForStart: cycleCloseDayForStart,
+    periodKeyOf: periodKeyOf,
     periodRange: periodRange, periodRangeLabel: periodRangeLabel,
     periodOfDate: periodOfDate, monthTotalForKey: monthTotalForKey,
     savedFeedbackText: savedFeedbackText

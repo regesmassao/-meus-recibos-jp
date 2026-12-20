@@ -467,18 +467,22 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
     </div>
 
     <div class="card">
-      <h2>🗓️ Dia que fecha seu ciclo</h2>
-      <p class="muted">Cada pessoa recebe num dia e fecha o mês em outro. Se o salário cai, por exemplo, no dia 25, o seu mês de verdade vai do dia 26 até o dia 25 do mês seguinte — não do dia 1 ao último dia do calendário. Escolha aqui o dia em que o seu ciclo fecha e o app soma os totais (Início, Custos e Histórico) nesse período. Se o dia não existir no mês (dia 31 em fevereiro), o ciclo fecha no último dia do mês.</p>
+      <h2>🗓️ Início e fechamento do seu ciclo</h2>
+      <p class="muted">Cada pessoa começa e fecha o mês num dia diferente — quem é autônomo também. Se o salário cai, por exemplo, no dia 25, o seu mês de verdade <strong>começa no dia 26 e fecha no dia 25</strong> do mês seguinte — não do dia 1 ao último dia do calendário. Escolha aqui os dois dias: o <strong>dia de início</strong> e o <strong>dia de fechamento</strong>. Mexeu num, o outro acompanha sozinho, pra nenhum dia ficar de fora nem entrar duas vezes. O app soma os totais (Início, Custos e Histórico) nesse período, e o período aparece escrito na tela onde o total aparece. Se o dia não existir no mês (dia 31 em fevereiro), o ciclo fecha no último dia do mês e o seguinte começa no dia seguinte.</p>
       <div class="field">
-        <label for="cfgCycleDay">🗓️ Dia do fechamento (1 a 31)</label>
+        <label for="cfgCycleStartDay">🗓️ Dia de início do seu mês (1 a 31)</label>
+        <input id="cfgCycleStartDay" type="number" inputmode="numeric" min="1" max="31" step="1" placeholder="Ex.: 26">
+      </div>
+      <div class="field">
+        <label for="cfgCycleDay">🗓️ Dia de fechamento do seu mês (1 a 31)</label>
         <input id="cfgCycleDay" type="number" inputmode="numeric" min="1" max="31" step="1" placeholder="Ex.: 25">
       </div>
       <p class="muted" id="cfgCycleExample">Sem dia escolhido: vale o mês do calendário, do dia 1 ao último dia do mês.</p>
       <div class="stack">
-        <button id="cfgSaveCycle" class="primary big" type="button">Salvar dia do ciclo</button>
+        <button id="cfgSaveCycle" class="primary big" type="button">Salvar início e fechamento</button>
         <button id="cfgClearCycle" class="big" type="button">Usar o mês do calendário</button>
       </div>
-      <p class="muted">Fica salvo só neste aparelho: cada pessoa da casa pode usar o seu dia. As contas a vencer e a aba 🔮 Futuro não mudam — vencimento continua sendo a data real do papel.</p>
+      <p class="muted">Fica salvo só neste aparelho: cada pessoa da casa pode usar os seus dias. As contas a vencer e a aba 🔮 Futuro não mudam — vencimento continua sendo a data real do papel.</p>
     </div>
 
     <div class="card">

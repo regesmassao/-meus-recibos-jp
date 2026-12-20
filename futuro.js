@@ -1,6 +1,6 @@
 /* ============================================================
    Recibos — Pacote Futuro (A contas recorrentes, B parcelas,
-   C página da conta, D comprometido + renda) — v1.34.0
+   C página da conta, D comprometido + renda) — v1.34.1
    + redistribuição celular 2026-12-20 (calendário de
    quadradinhos + próximo compromisso fixo).
    CÓPIA LOCAL DE ADIANTAMENTO (2026-12-18): nada publicado.
