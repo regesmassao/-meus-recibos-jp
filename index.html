@@ -1,14 +1,31 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-salro-app="recibos">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b2a4a">
+<meta name="theme-color" content="#091835">
 <title>Meus Recibos JP</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="IMG_6759.png" type="image/png">
 <link rel="apple-touch-icon" href="IMG_6760.png">
 <link rel="stylesheet" href="styles.css">
+<!-- salro-olho-valores:inicio -->
+<script>try{if(localStorage.getItem('salro-valores-ocultos')==='1')document.documentElement.classList.add('salro-ocultando-inicio')}catch(e){}</script>
+<style>
+html.salro-ocultando-inicio body{opacity:0}
+.salro-eye-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 11px;border-radius:999px;border:1px solid rgba(127,127,127,.5);background:rgba(255,255,255,.94);color:#091835;font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer;flex:none}
+.salro-eye-btn svg{width:20px;height:20px;flex:none}
+.salro-eye-btn:focus-visible{outline:3px solid #CD9264;outline-offset:2px}
+header.topbar,header.top,.hub-title-row,header>div{flex-wrap:wrap;row-gap:8px}
+body.salro-valores-ocultos input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+body.salro-valores-ocultos textarea,body.salro-valores-ocultos select{-webkit-text-security:disc;text-security:disc;filter:blur(5px)}
+body.salro-valores-ocultos :is(canvas:not(#qrCanvas),.bars,.barTrack,.catbar-track,.alloc-track,.meta-track,.prov-chart,.mc-bars,.propbar,.barra,progress,meter){filter:blur(7px)}
+body.salro-valores-ocultos svg[role="img"]:not(#hubSvg){filter:blur(7px)}
+body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
+@media (prefers-reduced-motion:no-preference){.salro-eye-btn{transition:transform .15s ease}.salro-eye-btn:active{transform:scale(.97)}}
+</style>
+<noscript><style>html.salro-ocultando-inicio body{opacity:1}</style></noscript>
+<!-- salro-olho-valores:fim-head -->
 </head>
 <body>
 <header class="topbar">
@@ -47,7 +64,10 @@
 
   <!-- INÍCIO -->
   <section id="view-home" class="view">
-    <button id="btnHomeNovoRecibo" class="primary big home-cta" type="button">📸 Novo recibo (ler com IA)</button>
+    <!-- Redistribuição 2026-12-20 (cópia adiantada): Início enxuto
+         cara de nota — total grande no topo, contas a vencer logo
+         abaixo, depois as 4 janelinhas. O lançamento mora no
+         ＋ Adicionar grande do centro da barra (polegar). -->
     <div class="monthnav">
       <button id="monthPrev" type="button" aria-label="Mês anterior">◀</button>
       <div id="monthLabel" class="monthlabel">—</div>
@@ -55,13 +75,13 @@
     </div>
 
     <div class="card total-card">
-      <div class="total-label">Total do mês</div>
+      <div class="total-label" id="monthTotalLabel">Total do mês</div>
       <div id="monthTotal" class="total-value">¥0</div>
       <div id="monthBreakdown" class="hidden"></div>
       <div id="monthTrend" class="hidden"></div>
       <div class="kpis">
         <button type="button" class="kpi" data-kpi="receipts"><div class="kpi-value" id="kpiReceipts">0</div><div class="kpi-label">recibos ›</div></button>
-        <button type="button" class="kpi" data-kpi="places"><div class="kpi-value" id="kpiPlaces">0</div><div class="kpi-label">lugares ›</div></button>
+        <button type="button" class="kpi" data-kpi="places"><div class="kpi-value" id="kpiPlaces">0</div><div class="kpi-label">📍 Lugares ›</div></button>
         <button type="button" class="kpi" data-kpi="avg"><div class="kpi-value" id="kpiAvg">¥0</div><div class="kpi-label">ticket médio ›</div></button>
       </div>
     </div>
@@ -73,15 +93,26 @@
          bloco aparece logo abaixo da grade (tocar de novo
          fecha). O cabeçalho (Total do mês) e Contas a vencer
          continuam grandes e visíveis, fora da grade. -->
+    <div class="card due-card">
+      <h2 id="dueTitle">Contas a vencer</h2>
+      <div id="dueSquares" class="due-squares" aria-label="Quadradinhos dos vencimentos"></div>
+      <p class="muted due-legend"><span class="sq sq-overdue"></span> vencida <span class="sq sq-today"></span> vence hoje <span class="sq sq-soon"></span> a vencer — toque num quadradinho pra abrir a conta.</p>
+      <!-- v1.34-dev4 caixa de decisão: a conta mais urgente
+           (vencida ou vencendo em até 3 dias) vira pergunta
+           curta com 2 botões grandes. O resto segue na lista. -->
+      <div id="dueDecision"></div>
+      <div id="dueList"></div>
+    </div>
+
     <div class="home-blocks">
-      <button type="button" class="home-block-card" data-homeblock="dist" aria-expanded="false"><span class="split-icon">📊</span><span class="home-block-label">Distribuição do mês ›</span><span id="hbDistValue" class="home-block-value">¥0</span></button>
+      <button type="button" class="home-block-card" data-homeblock="dist" aria-expanded="false"><span class="split-icon">📊</span><span class="home-block-label" id="hbDistLabel">Distribuição do mês ›</span><span id="hbDistValue" class="home-block-value">¥0</span></button>
       <button type="button" class="home-block-card" data-homeblock="places" aria-expanded="false"><span class="split-icon">📍</span><span class="home-block-label">Top lugares ›</span><span id="hbPlacesValue" class="home-block-value">0 lugares</span></button>
-      <button type="button" class="home-block-card" data-homeblock="months" aria-expanded="false"><span class="split-icon">🗓️</span><span class="home-block-label">Gasto por mês ›</span><span id="hbMonthsValue" class="home-block-value">¥0</span></button>
       <button type="button" class="home-block-card" data-homeblock="promos" aria-expanded="false"><span class="split-icon">🏷️</span><span class="home-block-label">Promoções válidas ›</span><span id="hbPromosValue" class="home-block-value">0 válidas</span></button>
+      <button type="button" class="home-block-card" data-homeblock="months" aria-expanded="false"><span class="split-icon">🗓️</span><span class="home-block-label" id="hbMonthsLabel">Gasto por mês ›</span><span id="hbMonthsValue" class="home-block-value">¥0</span></button>
     </div>
 
     <div class="card home-block-detail hidden" id="homeBlock-dist">
-      <h2>📊 Distribuição do mês</h2>
+      <h2 id="distTitle">📊 Distribuição do mês</h2>
       <div id="catBars"></div>
       <p class="muted">Toque numa categoria pra ver os recibos dela.</p>
     </div>
@@ -90,10 +121,11 @@
       <h2>📍 Top lugares do mês</h2>
       <div id="topPlaces"></div>
       <p class="muted">Toque num lugar pra abrir a agenda dele.</p>
+      <button type="button" class="big" data-open-places>📍 Ver todos os lugares ›</button>
     </div>
 
     <div class="card home-block-detail hidden" id="homeBlock-months">
-      <h2>🗓️ Gasto por mês</h2>
+      <h2 id="monthsTitle">🗓️ Gasto por mês</h2>
       <div id="monthBars"></div>
       <p class="muted">Toque num mês pra ver o painel dele.</p>
     </div>
@@ -101,11 +133,6 @@
     <div class="card home-block-detail hidden" id="homeBlock-promos">
       <h2>🏷️ Promoções ainda válidas</h2>
       <div id="promoList"></div>
-    </div>
-
-    <div class="card">
-      <h2 id="dueTitle">Contas a vencer</h2>
-      <div id="dueList"></div>
     </div>
 
     <div class="app-version"></div>
@@ -120,7 +147,7 @@
     </div>
 
     <div class="card total-card">
-      <div class="total-label">Total do mês</div>
+      <div class="total-label" id="costsTotalLabel">Total do mês</div>
       <div id="costsTotal" class="total-value">¥0</div>
       <!-- v1.33.1: grade de 2 colunas iguais, ícone em cima e
            rótulo embaixo — mesmo padrão dos cards de tipo do
@@ -181,7 +208,7 @@
   </section>
 
   <!-- REVISÃO / EDIÇÃO -->
-  <section id="view-review" class="view hidden">
+  <section id="view-review" class="view review-view hidden">
     <div class="card">
       <h2 id="reviewTitle">Confira antes de salvar</h2>
       <img id="fPhoto" class="photo-preview hidden" alt="Foto do papel">
@@ -204,7 +231,7 @@
       <!-- TRANSFERÊNCIA (v1.29): dinheiro entre as próprias contas —
            no lugar da loja entram os campos de onde → pra onde. -->
       <div class="field hidden" id="wrapTransfer">
-        <div class="grid2">
+        <div>
           <div class="field">
             <label for="fFrom">De onde saiu</label>
             <input id="fFrom" type="text" placeholder="Ex.: Yucho">
@@ -237,7 +264,7 @@
         </div>
         <p class="muted">Transferência entre as suas contas não é gasto: fica fora dos totais do mês, registrada como movimentação.</p>
       </div>
-      <div class="grid2">
+      <div>
         <div class="field">
           <label for="fDate">Data</label>
           <input id="fDate" type="date">
@@ -247,7 +274,7 @@
           <input id="fTime" type="time">
         </div>
       </div>
-      <div class="grid3">
+      <div>
         <div class="field">
           <label for="fAmount">Valor (¥)</label>
           <input id="fAmount" type="number" inputmode="numeric" min="0" step="1" placeholder="0">
@@ -289,17 +316,23 @@
         <div id="dupWarnText" class="dup-warn-text"></div>
         <button id="btnDupOverride" class="big" type="button">Não é o mesmo recibo — salvar mesmo assim</button>
       </div>
-      <div class="row gap">
+      <!-- Redistribuição: salvar fixo embaixo, no polegar, acima
+           das abas — a revisão continua obrigatória. -->
+      <div class="row gap review-actions">
         <button id="btnCancelReview" class="big" type="button">Cancelar</button>
-        <button id="btnSave" class="primary big grow" type="button">Salvar</button>
+        <button id="btnSave" class="primary big grow" type="button">✔ Salvar</button>
       </div>
     </div>
   </section>
 
   <!-- HISTÓRICO -->
   <section id="view-history" class="view hidden">
-    <div class="card">
+    <div class="card history-tools">
       <h2>Histórico</h2>
+      <div class="field history-search">
+        <label for="filterSearch">🔎 Buscar</label>
+        <input id="filterSearch" type="search" placeholder="Buscar por loja/título…">
+      </div>
       <div class="seg" id="filterType">
         <button type="button" data-type="todos" class="on">Todos</button>
         <button type="button" data-type="recibo">🧾 Recibos</button>
@@ -308,8 +341,8 @@
         <button type="button" data-type="transferencia">🔁 Transferências</button>
       </div>
       <div class="grid2 mt">
-        <select id="filterCategory"></select>
-        <input id="filterSearch" type="search" placeholder="Buscar por loja/título…">
+        <select id="filterCategory" aria-label="Categoria"></select>
+        <button type="button" class="places-window" data-open-places>📍 Lugares ›</button>
       </div>
     </div>
     <div id="historyList"></div>
@@ -318,6 +351,7 @@
   <!-- LUGARES -->
   <section id="view-places" class="view hidden">
     <div class="card">
+      <button id="btnBackPlaces" class="ghost" type="button">← Voltar</button>
       <h2>📍 Lugares</h2>
       <p class="muted">Sua agenda pessoal de lugares: cada loja e restaurante, com visitas e somas.</p>
       <div class="seg" id="placeYears"></div>
@@ -433,6 +467,21 @@
     </div>
 
     <div class="card">
+      <h2>🗓️ Dia que fecha seu ciclo</h2>
+      <p class="muted">Cada pessoa recebe num dia e fecha o mês em outro. Se o salário cai, por exemplo, no dia 25, o seu mês de verdade vai do dia 26 até o dia 25 do mês seguinte — não do dia 1 ao último dia do calendário. Escolha aqui o dia em que o seu ciclo fecha e o app soma os totais (Início, Custos e Histórico) nesse período. Se o dia não existir no mês (dia 31 em fevereiro), o ciclo fecha no último dia do mês.</p>
+      <div class="field">
+        <label for="cfgCycleDay">🗓️ Dia do fechamento (1 a 31)</label>
+        <input id="cfgCycleDay" type="number" inputmode="numeric" min="1" max="31" step="1" placeholder="Ex.: 25">
+      </div>
+      <p class="muted" id="cfgCycleExample">Sem dia escolhido: vale o mês do calendário, do dia 1 ao último dia do mês.</p>
+      <div class="stack">
+        <button id="cfgSaveCycle" class="primary big" type="button">Salvar dia do ciclo</button>
+        <button id="cfgClearCycle" class="big" type="button">Usar o mês do calendário</button>
+      </div>
+      <p class="muted">Fica salvo só neste aparelho: cada pessoa da casa pode usar o seu dia. As contas a vencer e a aba 🔮 Futuro não mudam — vencimento continua sendo a data real do papel.</p>
+    </div>
+
+    <div class="card">
       <h2>Minha ficha</h2>
       <p class="muted">Seus dados pra consultar e copiar com um toque na hora de preencher qualquer formulário. Toque em "Copiar" ao lado de um campo, ou copie o endereço completo montado. Fica salva só neste aparelho.</p>
       <div class="field">
@@ -479,12 +528,152 @@
 
     <div class="app-version"></div>
   </section>
+
+  <!-- FUTURO (v1.34-dev, pacote A-D): o que já está falado do
+       dinheiro que ainda vai sair. Uma aba só, sem budget. -->
+  <section id="view-futuro" class="view hidden">
+    <div class="card total-card" id="futuroHero"></div>
+    <div class="card futuro-calendar-card">
+      <div class="row between">
+        <button id="futuroCalPrev" type="button" aria-label="Mês anterior">◀</button>
+        <h2 id="futuroCalTitulo">🗓️ Vencimentos</h2>
+        <button id="futuroCalNext" type="button" aria-label="Próximo mês">▶</button>
+      </div>
+      <div id="futuroCalendario" class="futuro-calendar"></div>
+      <p class="muted due-legend"><span class="sq sq-overdue"></span> vencido <span class="sq sq-conta"></span> conta que se repete <span class="sq sq-parcela"></span> parcela <span class="sq sq-paid"></span> pago — toque num dia pra ver.</p>
+      <div id="futuroDiaDetalhe"></div>
+    </div>
+    <div class="card hidden" id="futuroVazio">
+      <h2>🔮 Futuro: contas que vêm aí</h2>
+      <p class="muted">Cadastre uma vez a conta que se repete (aluguel, luz, celular…) e o app mostra os próximos vencimentos sozinho — pra nenhuma conta te pegar de surpresa. Toque num exemplo pra começar:</p>
+      <div class="chips">
+        <button type="button" data-futuro-exemplo="Aluguel">Aluguel</button>
+        <button type="button" data-futuro-exemplo="Luz">Luz</button>
+        <button type="button" data-futuro-exemplo="Celular">Celular</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>🔁 Contas que vêm aí</h2>
+      <div id="futuroContas"></div>
+    </div>
+    <div class="card">
+      <h2>🧩 Parcelas</h2>
+      <div id="futuroParcelas"></div>
+    </div>
+    <div class="stack">
+      <button id="futuroAddConta" class="primary big" type="button">🔁 Adicionar conta que se repete</button>
+      <button id="futuroAddParcela" class="big" type="button">🧩 Adicionar compra parcelada</button>
+      <button id="futuroAvisos" class="big" type="button">🔔 Ativar avisos de vencimento neste aparelho</button>
+    </div>
+    <div class="card mt">
+      <h2>Renda do próximo salário</h2>
+      <p class="muted">O certo é a renda vir sozinha do app Salário (ele é a fonte oficial). Enquanto essa ligação não fica pronta, você pode deixar um valor <strong>temporário</strong> aqui só pra ver a % do comprometido — ele é trocado pela leitura do Salário quando ela existir.</p>
+      <div class="field">
+        <label for="futuroRendaValor">Renda esperada do casal (¥) — temporário</label>
+        <input id="futuroRendaValor" type="number" inputmode="numeric" min="0" step="1" placeholder="Ex.: 400000">
+      </div>
+      <button id="futuroRendaSalvar" class="big" type="button">Salvar renda temporária</button>
+    </div>
+    <div class="futuro-next-spacer"></div>
+    <div id="futuroProximo" class="futuro-next hidden"></div>
+    <div class="app-version"></div>
+  </section>
+
+  <!-- FUTURO: formulário conta / parcela -->
+  <section id="view-futuro-form" class="view hidden">
+    <div class="card">
+      <h2 id="futuroFormTitulo">Conta que se repete</h2>
+      <div id="futuroFormConta">
+        <div class="field"><label for="fcNome">Nome da conta</label>
+          <input id="fcNome" type="text" placeholder="Ex.: Aluguel, Luz, Celular…"></div>
+        <div class="field"><label for="fcCategoria">Categoria</label>
+          <select id="fcCategoria"></select></div>
+        <div class="field"><label for="fcTipoValor">O valor é sempre igual?</label>
+          <select id="fcTipoValor">
+            <option value="fixo">Sim, valor fixo</option>
+            <option value="variavel">Não, muda todo mês</option>
+          </select></div>
+        <div class="field"><label for="fcValor" id="fcValorRotulo">Valor fixo (¥)</label>
+          <input id="fcValor" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
+        <div class="grid2">
+          <div class="field"><label for="fcPeriodicidade">De quanto em quanto tempo?</label>
+            <select id="fcPeriodicidade">
+              <option value="mensal">Todo mês</option>
+              <option value="bimestral">A cada 2 meses (água)</option>
+              <option value="anual">Todo ano (imposto, seguro)</option>
+            </select></div>
+          <div class="field"><label for="fcDia">Dia do vencimento</label>
+            <input id="fcDia" type="number" inputmode="numeric" min="1" max="31" placeholder="Ex.: 27"></div>
+        </div>
+        <p class="muted">Se o dia não existir no mês (ex.: dia 31 em fevereiro), vence no último dia do mês.</p>
+        <div class="grid2">
+          <div class="field"><label for="fcForma">Como você paga?</label>
+            <select id="fcForma">
+              <option value="debito">Débito em conta</option>
+              <option value="boleto">Boleto / papel (konbini)</option>
+              <option value="cartao">Cartão</option>
+            </select></div>
+          <div class="field"><label for="fcAviso">Avisar antes</label>
+            <select id="fcAviso">
+              <option value="0">Não avisar</option>
+              <option value="1">1 dia antes</option>
+              <option value="3">3 dias antes</option>
+              <option value="7">7 dias antes</option>
+            </select></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="fcInicio">Começa em</label>
+            <input id="fcInicio" type="month"></div>
+          <div class="field"><label for="fcFim">Termina em (opcional)</label>
+            <input id="fcFim" type="month"></div>
+        </div>
+        <p class="muted">O app só avisa e organiza — ele não paga nada por você. O papel que chega continua sendo a verdade do valor.</p>
+      </div>
+      <div id="futuroFormParcela" class="hidden">
+        <div class="field"><label for="fpNome">Nome da compra</label>
+          <input id="fpNome" type="text" placeholder="Ex.: Geladeira, celular…"></div>
+        <div class="field"><label for="fpCategoria">Categoria</label>
+          <select id="fpCategoria"></select></div>
+        <div class="grid2">
+          <div class="field"><label for="fpTotal">Valor total (¥)</label>
+            <input id="fpTotal" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
+          <div class="field"><label for="fpParcela">OU valor da parcela (¥)</label>
+            <input id="fpParcela" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label for="fpNumero">Quantas parcelas</label>
+            <input id="fpNumero" type="number" inputmode="numeric" min="1" max="120" placeholder="Ex.: 10"></div>
+          <div class="field"><label for="fpPrimeira">Primeira parcela</label>
+            <input id="fpPrimeira" type="month"></div>
+          <div class="field"><label for="fpDia">Dia do vencimento</label>
+            <input id="fpDia" type="number" inputmode="numeric" min="1" max="31" placeholder="Ex.: 10"></div>
+        </div>
+        <div class="field"><label for="fpOnde">Onde (cartão / loja)</label>
+          <input id="fpOnde" type="text" placeholder="Ex.: cartão Rakuten"></div>
+        <p class="muted" id="fpPreview"></p>
+      </div>
+      <div class="row gap">
+        <button id="futuroFormCancelar" class="big" type="button">Cancelar</button>
+        <button id="futuroFormSalvar" class="primary big grow" type="button">Salvar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FUTURO: página da conta / detalhe da parcela -->
+  <section id="view-futuro-detalhe" class="view hidden">
+    <div class="card" id="futuroDetalhe"></div>
+    <div class="app-version"></div>
+  </section>
 </main>
 
-<nav class="tabbar">
+<!-- Redistribuição 2026-12-20: 6 abas viram 5 — ＋ Adicionar
+     grande no centro (polegar); 📍 Lugares vira janelinha no
+     Início (KPI + Top lugares) e no Histórico. Ícone + nome
+     sempre. Avisar a Gislaine é passo de publicação. -->
+<nav class="tabbar" aria-label="Abas do Recibos">
   <button id="tabHome" type="button" class="on">🏠<span>Início</span></button>
-  <button id="tabAdd" type="button" class="add">＋<span>Adicionar</span></button>
-  <button id="tabPlaces" type="button">📍<span>Lugares</span></button>
+  <button id="tabFuturo" type="button">🔮<span>Futuro</span></button>
+  <button id="tabAdd" type="button" class="add" aria-label="Adicionar lançamento"><span class="add-icon">＋</span><span>Adicionar</span></button>
   <button id="tabHistory" type="button">🗂️<span>Histórico</span></button>
   <button id="tabCosts" type="button">📊<span>Custos</span></button>
 </nav>
@@ -510,5 +699,105 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="app.js"></script>
+<script src="futuro.js"></script>
+<!-- salro-olho-valores:inicio -->
+<script>
+(function(){
+'use strict';
+var KEY='salro-valores-ocultos';
+var hidden=false;
+try{hidden=localStorage.getItem(KEY)==='1'}catch(e){}
+var originals=new WeakMap(), attrOriginals=new WeakMap();
+var HAS=/[0-9\uFF10-\uFF19]/, DIGITS=/[0-9\uFF10-\uFF19]/g;
+function maskText(s){return s.replace(DIGITS,'\u2022')}
+function excluded(node){
+  var el=node.nodeType===1?node:node.parentElement;
+  return !el||!!el.closest('script,style,noscript,.salro-eye-btn,[data-salro-nao-ocultar]');
+}
+function maskNode(node){
+  if(!node||excluded(node))return;
+  if(node.nodeType===3){
+    if(HAS.test(node.nodeValue)){
+      if(originals.get(node)!==node.nodeValue)originals.set(node,node.nodeValue);
+      node.nodeValue=maskText(node.nodeValue);
+    }
+    return;
+  }
+  if(node.nodeType!==1)return;
+  ['placeholder','title','aria-label'].forEach(function(attr){
+    var v=node.getAttribute&&node.getAttribute(attr);
+    if(v&&HAS.test(v)){
+      var saved=attrOriginals.get(node)||{};
+      if(saved[attr]!==v){saved[attr]=v;attrOriginals.set(node,saved);}
+      node.setAttribute(attr,maskText(v));
+    }
+  });
+  Array.prototype.forEach.call(node.childNodes,maskNode);
+}
+function restoreNode(node){
+  if(!node||excluded(node))return;
+  if(node.nodeType===3){
+    if(originals.has(node))node.nodeValue=originals.get(node);
+    return;
+  }
+  if(node.nodeType!==1)return;
+  var saved=attrOriginals.get(node);
+  if(saved)Object.keys(saved).forEach(function(attr){node.setAttribute(attr,saved[attr])});
+  Array.prototype.forEach.call(node.childNodes,restoreNode);
+}
+var btn=document.createElement('button');
+btn.type='button';btn.className='salro-eye-btn';btn.setAttribute('data-salro-nao-ocultar','');
+var EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+var EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7c1.8 0 3.4.5 4.8 1.3M22 12s-3.5 7-10 7c-1.8 0-3.4-.5-4.8-1.3"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.2 2.9M6.1 6.5A16.9 16.9 0 0 0 2 12s3.5 7 10 7c1 0 2-.2 2.9-.5"/><path d="m3 3 18 18"/></svg>';
+function paintBtn(){
+  btn.innerHTML=(hidden?EYE_OFF:EYE)+'<span>'+(hidden?'Mostrar valores':'Ocultar valores')+'</span>';
+  btn.setAttribute('aria-pressed',hidden?'true':'false');
+  btn.setAttribute('aria-label',hidden?'Mostrar os valores na tela':'Ocultar os valores na tela');
+  btn.title=hidden?'Mostrar valores':'Ocultar valores';
+}
+var observer=null;
+function observe(){
+  if(observer)observer.disconnect();
+  observer=new MutationObserver(function(mutations){
+    if(!hidden)return;
+    observer.disconnect();
+    try{
+      mutations.forEach(function(m){
+        if(m.type==='characterData')maskNode(m.target);
+        if(m.type==='attributes')maskNode(m.target);
+        Array.prototype.forEach.call(m.addedNodes||[],maskNode);
+      });
+    }finally{startObserving();}
+  });
+  startObserving();
+}
+function startObserving(){
+  if(observer)observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
+}
+function apply(){
+  try{
+    document.body.classList.toggle('salro-valores-ocultos',hidden);
+    paintBtn();
+    if(observer)observer.disconnect();
+    if(hidden)maskNode(document.body);else restoreNode(document.body);
+    if(observer)startObserving();
+  }finally{
+    document.documentElement.classList.remove('salro-ocultando-inicio');
+  }
+}
+function setHidden(next,save){
+  hidden=!!next;
+  if(save!==false){try{localStorage.setItem(KEY,hidden?'1':'0')}catch(e){}}
+  apply();
+}
+btn.addEventListener('click',function(){setHidden(!hidden);});
+var host=document.querySelector('.topBtns')||document.querySelector('header .hub-title-row')||document.querySelector('header .row')||document.querySelector('header > div')||document.querySelector('header.topbar')||document.querySelector('header');
+if(host)host.appendChild(btn);else document.body.insertBefore(btn,document.body.firstChild);
+observe();
+apply();
+window.__salroOlhoValores={isHidden:function(){return hidden},setHidden:setHidden};
+})();
+</script>
+<!-- salro-olho-valores:fim -->
 </body>
 </html>

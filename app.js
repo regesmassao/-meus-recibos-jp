@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.33.2';
+var APP_VERSION = '1.34.0'; /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo editável + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -405,6 +405,80 @@ function daysUntil(iso) {
   return Math.round((b - a) / 86400000);
 }
 function monthKeyOf(iso) { return iso ? String(iso).slice(0, 7) : ''; }
+/* ============ Ciclo do mês editável (v1.34-dev3, pedido dele
+   2026-12-20) ============
+   Cada pessoa recebe num dia e fecha o ciclo em outro: quem
+   recebe dia 25 vive do dia 26 ao dia 25 do mês seguinte, não
+   do dia 1 ao último dia do calendário. O campo mora em
+   ⚙️ Ajustes ("Dia que fecha seu ciclo", 1–31) e fica salvo só
+   neste aparelho (rec-cycleCloseDay, mesmo padrão de rec-mode/
+   rec-deviceName — não viaja no backup/nuvem: cada aparelho/
+   pessoa pode ter o seu dia).
+   SEM configuração, nada muda: período = mês do calendário
+   (dia 1 ao último dia), exatamente como sempre foi.
+   Com fechamento D, o período de referência "dezembro" vai do
+   dia seguinte ao fechamento de novembro até o fechamento de
+   dezembro (ex.: D=25 → 26/nov–25/dez). Mês curto: o fechamento
+   cai no último dia do mês (D=31 em fevereiro fecha dia 28/29)
+   e o período seguinte começa no dia seguinte ao fechamento.
+   A chave do período continua 'AAAA-MM' (mês em que o ciclo
+   FECHA), então navegação ◀ ▶, barras e agrupamentos seguem a
+   mesma régua sem trocar de formato. Vencimento continua data
+   real: Futuro/calendário de vencimentos não muda. */
+function cycleCloseDay() {
+  try {
+    var n = parseInt(localStorage.getItem('rec-cycleCloseDay'), 10);
+    return (n >= 1 && n <= 31) ? n : null;
+  } catch (e) { return null; }
+}
+function lastDayOfMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+/* Dia em que o ciclo fecha no mês (y, m 0..11) com fechamento D. */
+function cycleClosingDay(y, m, D) { return Math.min(D, lastDayOfMonth(y, m)); }
+/* Chave do período ('AAAA-MM', mês do fechamento) de uma data.
+   D omitido = o configurado neste aparelho; D null = calendário. */
+function periodKeyOf(iso, D) {
+  if (!iso) return '';
+  var s = String(iso);
+  var y = +s.slice(0, 4), m = (+s.slice(5, 7)) - 1, d = +s.slice(8, 10);
+  if (!y || m < 0 || m > 11 || !d) return s.slice(0, 7);
+  if (D === undefined) D = cycleCloseDay();
+  if (!D) return s.slice(0, 7);
+  if (d <= cycleClosingDay(y, m, D)) return y + '-' + pad2(m + 1);
+  var nd = new Date(y, m + 1, 1);
+  return nd.getFullYear() + '-' + pad2(nd.getMonth() + 1);
+}
+/* Início e fim (ISO, inclusivos) do período de referência (y, m). */
+function periodRange(y, m, D) {
+  if (D === undefined) D = cycleCloseDay();
+  if (!D) return { start: toISODate(y, m + 1, 1), end: toISODate(y, m + 1, lastDayOfMonth(y, m)) };
+  var end = toISODate(y, m + 1, cycleClosingDay(y, m, D));
+  var prev = new Date(y, m - 1, 1);
+  var py = prev.getFullYear(), pm = prev.getMonth();
+  var startDate = new Date(py, pm, cycleClosingDay(py, pm, D) + 1);
+  return {
+    start: toISODate(startDate.getFullYear(), startDate.getMonth() + 1, startDate.getDate()),
+    end: end
+  };
+}
+var MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun',
+  'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+/* "26 nov – 25 dez" (com ano quando o período cruza o ano;
+   "1–28 fev" quando começa e termina no mesmo mês). */
+function periodRangeLabel(y, m, D) {
+  var r = periodRange(y, m, D);
+  var sd = +r.start.slice(8, 10), sm = +r.start.slice(5, 7) - 1, sy = +r.start.slice(0, 4);
+  var ed = +r.end.slice(8, 10), em = +r.end.slice(5, 7) - 1, ey = +r.end.slice(0, 4);
+  if (sy !== ey) return sd + ' ' + MONTH_SHORT[sm] + ' ' + sy + ' – ' + ed + ' ' + MONTH_SHORT[em] + ' ' + ey;
+  if (sm === em) return sd + '–' + ed + ' ' + MONTH_SHORT[em];
+  return sd + ' ' + MONTH_SHORT[sm] + ' – ' + ed + ' ' + MONTH_SHORT[em];
+}
+/* Período (referência) que contém uma data — pra abrir o app e
+   voltar do salvar já no período certo. */
+function periodOfDate(iso) {
+  var key = periodKeyOf(iso) || monthKeyOf(todayISO());
+  return { y: +key.slice(0, 4), m: (+key.slice(5, 7)) - 1 };
+}
+
 function newId() {
   return 'rec-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 }
@@ -2066,7 +2140,8 @@ function getTombstones() { return tombstones; }
 function stateDigest() {
   var d = itemsDigest(items);
   var ids = tombstones.map(function (t) { return t.id; }).sort().join(',');
-  return d.count + '/' + d.sum + '/' + d.photoChars + '/' + ids;
+  var fut = (typeof futuroDigest === 'function') ? futuroDigest() : '';
+  return d.count + '/' + d.sum + '/' + d.photoChars + '/' + ids + '/' + fut;
 }
 
 function bootStorage() {
@@ -2284,6 +2359,8 @@ function sanitizeItem(raw) {
        enxergar a movimentação entre contas. */
     fromAccount: typeof raw.fromAccount === 'string' ? raw.fromAccount.trim().slice(0, 60) : '',
     toAccount: typeof raw.toAccount === 'string' ? raw.toAccount.trim().slice(0, 60) : '',
+    /* v1.34-dev (Futuro): vínculo vencimento->gasto, anti-duplicidade */
+    futuroVencimentoId: typeof raw.futuroVencimentoId === 'string' ? raw.futuroVencimentoId.slice(0, 120) : '',
     createdAt: createdAt,
     /* v1.33.2: carimbo da última alteração LOCAL do item — é ele
        que decide a junção (mais novo vence; cópia velha da nuvem
@@ -2583,6 +2660,93 @@ var currentPlace = ''; // lugar aberto no detalhe de lugar
 var placeReturn = 'places'; // de onde o detalhe de lugar foi aberto
 var detailReturn = 'history'; // de onde o detalhe do item foi aberto
 var filters = { type: 'todos', category: 'todas', search: '' };
+var placesReturnView = 'home'; /* Lugares é janelinha: volta pra onde abriu */
+var pulseHomeTotal = false; /* recompensa simples ao salvar (2026-12-20) */
+
+/* Total do período na mesma régua do Início (recibos pela data
+   do recibo + contas pelo vencimento; período = mês do
+   calendário ou ciclo configurado) — pro retorno ao salvar. */
+function monthTotalForKey(key) {
+  return visibleItems().filter(function (it) {
+    return (it.type === 'recibo' && periodKeyOf(it.date) === key) ||
+           (it.type === 'conta' && periodKeyOf(it.dueDate || it.date) === key);
+  }).reduce(function (sum, it) { return sum + (it.amount || 0); }, 0);
+}
+function savedFeedbackText(data, updated) {
+  var key = periodKeyOf(data.type === 'conta' ? (data.dueDate || data.date) : data.date);
+  var total = monthTotalForKey(key);
+  var pct = (typeof formatarPorcento === 'function' && data.amount > 0)
+    ? formatarPorcento(data.amount, total) : null;
+  if (cycleCloseDay()) {
+    return (updated ? 'Item atualizado ✔' : 'Salvo ✔') +
+      ' Total do período ' + periodRangeLabel(+key.slice(0, 4), +key.slice(5, 7) - 1) +
+      ': ' + fmtYen(total) +
+      (pct ? ' · este lançamento é ' + pct + ' do período' : '');
+  }
+  var mes = MONTH_NAMES[+key.slice(5, 7) - 1];
+  return (updated ? 'Item atualizado ✔' : 'Salvo ✔') +
+    ' Total de ' + mes + ': ' + fmtYen(total) +
+    (pct ? ' · este lançamento é ' + pct + ' do mês' : '');
+}
+function dueRemainingText() {
+  var due = visibleItems().filter(function (it) { return it.type === 'conta' && !it.paid; });
+  if (!due.length) return 'Nenhuma conta a vencer 🎉';
+  var soma = due.reduce(function (sum, it) { return sum + (it.amount || 0); }, 0);
+  return 'Faltam ' + due.length + (due.length === 1 ? ' conta' : ' contas') +
+    ' a vencer · ' + fmtYen(soma);
+}
+
+/* Caixa de decisão (v1.34-dev4, estudo 2026-12-20): a conta
+   vencida/vencendo vira pergunta curta — "Já pagou?" — com 2
+   botões grandes: ✔ Já paguei / 🔔 Lembrar amanhã.
+   "Lembrar amanhã" NÃO muda vencimento, NÃO apaga nada e NÃO
+   sincroniza: é só um adiamento da pergunta neste aparelho
+   (rec-decision-snooze-v1, mesmo padrão do dia do ciclo). A
+   conta continua em Contas a vencer, com o ✔ Paga de sempre.
+   "Já paguei" usa a MESMA gravação do ✔ Paga (saveItems: carimbo
+   + pendência de subida), então o sync segue intacto. */
+function decisionSnoozeUntil(id) {
+  try {
+    var m = JSON.parse(localStorage.getItem('rec-decision-snooze-v1') || '{}');
+    return (m && m[id]) || '';
+  } catch (e) { return ''; }
+}
+function snoozeDecision(id) {
+  var d = new Date(); d.setDate(d.getDate() + 1);
+  var amanha = toISODate(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  try {
+    var m = JSON.parse(localStorage.getItem('rec-decision-snooze-v1') || '{}');
+    if (!m || typeof m !== 'object') m = {};
+    m[id] = amanha;
+    localStorage.setItem('rec-decision-snooze-v1', JSON.stringify(m));
+  } catch (e) {}
+  return amanha;
+}
+/* % das contas do período de hoje já pagas (contagem, não ¥):
+   é a % que sobe quando a pessoa responde "Já paguei". Período
+   = mês do calendário ou ciclo configurado, mesma régua dos
+   totais. Sem conta no período, pct null = nenhuma % inventada. */
+function contasPagasPeriodo() {
+  var key = periodKeyOf(todayISO());
+  var contas = visibleItems().filter(function (it) {
+    return it.type === 'conta' && periodKeyOf(it.dueDate || it.date) === key;
+  });
+  var pagas = contas.filter(function (it) { return it.paid; }).length;
+  return {
+    pagas: pagas, total: contas.length,
+    pct: contas.length ? Math.round(pagas / contas.length * 100) : null,
+    rotulo: cycleCloseDay() ? 'do período' : 'do mês'
+  };
+}
+function decisionProgressHtml(prog, pctAntes) {
+  if (!prog || prog.pct == null) return '';
+  var sobe = (pctAntes != null && pctAntes !== prog.pct)
+    ? ' class="sobe" style="--de:' + pctAntes + '%;width:' + prog.pct + '%"'
+    : ' style="width:' + prog.pct + '%"';
+  return '<div class="decision-progress" aria-hidden="true"><div' + sobe + '></div></div>' +
+    '<p class="decision-sub">Contas ' + prog.rotulo + ' pagas: <strong>' + prog.pct +
+    '%</strong> (' + prog.pagas + ' de ' + prog.total + ')</p>';
+}
 
 function $(id) { return document.getElementById(id); }
 function esc(s) {
@@ -2632,27 +2796,35 @@ function toastAction(msg, btnLabel, onAction) {
 function snapshotState() {
   return {
     items: JSON.parse(JSON.stringify(items)),
-    tombstones: JSON.parse(JSON.stringify(tombstones))
+    tombstones: JSON.parse(JSON.stringify(tombstones)),
+    futuro: (typeof futuro !== 'undefined') ? JSON.parse(JSON.stringify(futuro)) : null
   };
 }
 function restoreState(snap) {
   if (!snap) return;
   items = snap.items;
   tombstones = snap.tombstones;
+  if (snap.futuro && typeof futuro !== 'undefined') { futuro = snap.futuro; if (typeof futuroSave==='function') futuroSave(); }
   saveItems(items);
 }
 function showView(name) {
-  ['home', 'add', 'review', 'history', 'detail', 'backup', 'places', 'place', 'costs', 'config', 'firstrun'].forEach(function (v) {
+  ['home', 'add', 'review', 'history', 'detail', 'backup', 'places', 'place', 'costs', 'config', 'firstrun', 'futuro', 'futuro-form', 'futuro-detalhe'].forEach(function (v) {
     $('view-' + v).classList.toggle('hidden', v !== name);
   });
-  $('tabHome').classList.toggle('on', name === 'home');
+  /* Redistribuição 2026-12-20: 5 abas (Lugares virou janelinha
+     no Início/Histórico — acende a aba de onde foi aberta). */
+  var placesOrigin = (name === 'places' || name === 'place' ||
+    (name === 'detail' && detailReturn === 'place')) ? placesReturnView : null;
+  $('tabHome').classList.toggle('on', name === 'home' || placesOrigin === 'home' ||
+    (name === 'detail' && detailReturn === 'home'));
   $('tabAdd').classList.toggle('on', name === 'add' || name === 'review');
-  $('tabPlaces').classList.toggle('on',
-    name === 'places' || name === 'place' || (name === 'detail' && detailReturn === 'place'));
   $('tabHistory').classList.toggle('on',
-    name === 'history' || (name === 'detail' && detailReturn !== 'place' && detailReturn !== 'costs'));
+    name === 'history' || placesOrigin === 'history' ||
+    (name === 'detail' && detailReturn !== 'place' && detailReturn !== 'costs' && detailReturn !== 'home'));
   $('tabCosts').classList.toggle('on',
     name === 'costs' || (name === 'detail' && detailReturn === 'costs'));
+  var tabFuturoEl = $('tabFuturo');
+  if (tabFuturoEl) tabFuturoEl.classList.toggle('on', name.indexOf('futuro') === 0);
   window.scrollTo(0, 0);
 }
 
@@ -2660,15 +2832,35 @@ var MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 function monthLabel(y, m) { return MONTH_NAMES[m] + ' de ' + y; }
 function monthKey(y, m) { return y + '-' + pad2(m + 1); }
+/* Nome do período na tela: "dezembro de 2026" e, com ciclo
+   configurado, embaixo menor o intervalo somado ("26 nov –
+   25 dez") — a pessoa vê exatamente o que está somando. */
+function setPeriodLabel(el, y, m) {
+  if (!el) return;
+  if (!cycleCloseDay()) { el.textContent = monthLabel(y, m); return; }
+  el.innerHTML = esc(monthLabel(y, m)) +
+    '<span class="period-range">' + esc(periodRangeLabel(y, m)) + '</span>';
+}
 
 /* ============ Início (painel) ============ */
 function renderHome() {
   var key = monthKey(viewMonth.y, viewMonth.m);
   var vis = visibleItems(); /* v1.28: filtro do modo (família × individual) */
-  $('monthLabel').textContent = monthLabel(viewMonth.y, viewMonth.m);
+  setPeriodLabel($('monthLabel'), viewMonth.y, viewMonth.m);
+  var comCiclo = !!cycleCloseDay();
+  var mtlEl = $('monthTotalLabel');
+  if (mtlEl) mtlEl.textContent = comCiclo ? 'Total do período' : 'Total do mês';
+  var hbDistLbl = $('hbDistLabel');
+  if (hbDistLbl) hbDistLbl.textContent = comCiclo ? 'Distribuição do período ›' : 'Distribuição do mês ›';
+  var distTitleEl = $('distTitle');
+  if (distTitleEl) distTitleEl.textContent = comCiclo ? '📊 Distribuição do período' : '📊 Distribuição do mês';
+  var hbMonthsLbl = $('hbMonthsLabel');
+  if (hbMonthsLbl) hbMonthsLbl.textContent = comCiclo ? 'Gasto por período ›' : 'Gasto por mês ›';
+  var monthsTitleEl = $('monthsTitle');
+  if (monthsTitleEl) monthsTitleEl.textContent = comCiclo ? '🗓️ Gasto por período' : '🗓️ Gasto por mês';
 
   var monthReceipts = vis.filter(function (it) {
-    return it.type === 'recibo' && monthKeyOf(it.date) === key;
+    return it.type === 'recibo' && periodKeyOf(it.date) === key;
   });
   var gastos = monthReceipts.reduce(function (s, it) { return s + it.amount; }, 0);
   /* v1.20 (pedido dele, 2026-11-28): "Tem que somar as despesas.
@@ -2681,7 +2873,7 @@ function renderHome() {
      como era antes. Categoria e ticket médio continuam só de
      recibos — categoria é coisa de gasto. */
   var monthBills = vis.filter(function (it) {
-    return it.type === 'conta' && monthKeyOf(it.dueDate || it.date) === key;
+    return it.type === 'conta' && periodKeyOf(it.dueDate || it.date) === key;
   });
   var despesas = monthBills.reduce(function (s, it) { return s + it.amount; }, 0);
   var total = gastos + despesas;
@@ -2692,16 +2884,17 @@ function renderHome() {
      vermelho de saída (kind 'out'), como na Salro Central. */
   var mtEl = $('monthTotal');
   mtEl.textContent = fmtYen(total);
-  mtEl.className = 'total-value ' + moneyClass(total, 'out');
+  mtEl.className = 'total-value ' + moneyClass(total, 'out') + (pulseHomeTotal ? ' pulse' : '');
+  pulseHomeTotal = false;
   var mbEl = $('monthBreakdown');
   if (mbEl) {
-    if (monthBills.length) {
+    if (total > 0) {
       /* v1.33.1: mesmo padrão dos sub-cards de Custos — grade
          de 2 colunas iguais, ícone em cima, rótulo e valor
          embaixo (antes eram duas linhas soltas). */
       mbEl.innerHTML =
-        '<button type="button" class="split-box" data-breakdown="recibo"><span class="split-icon">🧾</span><span class="split-label">Gastos (recibos) ›</span><span class="split-value ' + moneyClass(gastos, 'out') + '">' + fmtYen(gastos) + '</span></button>' +
-        '<button type="button" class="split-box" data-breakdown="conta"><span class="split-icon">📄</span><span class="split-label">Despesas (contas) ›</span><span class="split-value ' + moneyClass(despesas, 'out') + '">' + fmtYen(despesas) + '</span></button>';
+        '<button type="button" class="split-box" data-breakdown="recibo"><span class="split-icon">🧾</span><span class="split-label">Gastos (recibos) ›</span><span class="split-value ' + moneyClass(gastos, 'out') + '">' + fmtYen(gastos) + '</span>' + ((typeof formatarPorcento==='function' && formatarPorcento(gastos,total)) ? '<span class="split-pct">' + formatarPorcento(gastos,total) + ' do total</span>' : '') + '</button>' +
+        '<button type="button" class="split-box" data-breakdown="conta"><span class="split-icon">📄</span><span class="split-label">Despesas (contas) ›</span><span class="split-value ' + moneyClass(despesas, 'out') + '">' + fmtYen(despesas) + '</span>' + ((typeof formatarPorcento==='function' && formatarPorcento(despesas,total)) ? '<span class="split-pct">' + formatarPorcento(despesas,total) + ' do total</span>' : '') + '</button>';
       mbEl.className = 'split2';
     } else {
       mbEl.innerHTML = '';
@@ -2720,14 +2913,18 @@ function renderHome() {
     var pd = new Date(viewMonth.y, viewMonth.m - 1, 1);
     var pk = monthKey(pd.getFullYear(), pd.getMonth());
     var prevTotal = vis.filter(function (it) {
-      return (it.type === 'recibo' && monthKeyOf(it.date) === pk) ||
-             (it.type === 'conta' && monthKeyOf(it.dueDate || it.date) === pk);
+      return (it.type === 'recibo' && periodKeyOf(it.date) === pk) ||
+             (it.type === 'conta' && periodKeyOf(it.dueDate || it.date) === pk);
     }).reduce(function (sum, it) { return sum + it.amount; }, 0);
     if (prevTotal > 0 && total !== prevTotal) {
       var down = total < prevTotal;
+      var trendPct = (typeof formatarPorcento === 'function')
+        ? formatarPorcento(Math.abs(total - prevTotal), prevTotal) : null;
       trendEl.innerHTML = '<span class="trend ' + (down ? 'trend-down' : 'trend-up') + '">' +
         (down ? '↓' : '↑') + ' ' + fmtYen(Math.abs(total - prevTotal)) +
-        (down ? ' a menos' : ' a mais') + ' que o mês anterior</span>';
+        (trendPct ? ' (' + trendPct + ')' : '') +
+        (down ? ' a menos' : ' a mais') +
+        (comCiclo ? ' que o período anterior' : ' que o mês anterior') + '</span>';
       trendEl.classList.remove('hidden');
     } else { trendEl.innerHTML = ''; trendEl.classList.add('hidden'); }
   }
@@ -2757,21 +2954,23 @@ function renderHome() {
   var maxCat = Math.max(cats.length ? byCat[cats[0]] : 0, billGroups.length ? byBill[billGroups[0]] : 0);
   var gasBars = cats.map(function (c) {
     var pct = maxCat > 0 ? Math.round(byCat[c] / maxCat * 100) : 0;
+    var pctCat = (typeof formatarPorcento === 'function') ? formatarPorcento(byCat[c], total) : null;
     return '<button type="button" class="barbtn" data-cat="' + esc(c) + '">' +
       '<div class="catbar-top"><span>' + esc(c) + '</span>' +
-      '<strong>' + fmtYen(byCat[c]) + '</strong></div>' +
+      '<strong>' + fmtYen(byCat[c]) + (pctCat ? ' <span class="pct">' + pctCat + (comCiclo ? ' do período' : ' do mês') + '</span>' : '') + '</strong></div>' +
       '<div class="catbar-track"><div class="catbar-fill" style="width:' + pct + '%"></div></div></button>';
   }).join('');
   var billBars = billGroups.map(function (g) {
     var pct = maxCat > 0 ? Math.round(byBill[g] / maxCat * 100) : 0;
+    var pctBill = (typeof formatarPorcento === 'function') ? formatarPorcento(byBill[g], total) : null;
     return '<button type="button" class="barbtn bill-bar" data-billcat="' + esc(g) + '">' +
       '<div class="catbar-top"><span>📄 ' + esc(g) + '</span>' +
-      '<strong>' + fmtYen(byBill[g]) + '</strong></div>' +
+      '<strong>' + fmtYen(byBill[g]) + (pctBill ? ' <span class="pct">' + pctBill + (comCiclo ? ' do período' : ' do mês') + '</span>' : '') + '</strong></div>' +
       '<div class="catbar-track"><div class="catbar-fill bill-fill" style="width:' + pct + '%"></div></div></button>';
   }).join('');
   $('catBars').innerHTML = (gasBars || billBars)
     ? gasBars + billBars
-    : '<div class="empty">Sem lançamentos registrados neste mês.</div>';
+    : '<div class="empty">' + (comCiclo ? 'Sem lançamentos registrados neste período.' : 'Sem lançamentos registrados neste mês.') + '</div>';
 
   /* --- Gráfico 2: top lugares do mês (toca → detalhe do lugar) ---
      v1.29 (observação dele, 2026-12-06): o ranking é por VISITAS,
@@ -2788,8 +2987,10 @@ function renderHome() {
       '<div class="catbar-top"><span>📍 ' + esc(g.place) + '</span>' +
       '<strong>' + g.visits + (g.visits === 1 ? ' visita' : ' visitas') + '</strong></div>' +
       '<div class="catbar-track"><div class="catbar-fill place-fill" style="width:' + pct + '%"></div></div>' +
-      '<div class="bar-sub">' + fmtYen(g.total) + ' no total</div></button>';
-  }).join('') : '<div class="empty">Nenhum lugar visitado neste mês.</div>';
+      '<div class="bar-sub">' + fmtYen(g.total) + ' no total' +
+      ((typeof formatarPorcento === 'function' && formatarPorcento(g.total, gastos))
+        ? ' · ' + formatarPorcento(g.total, gastos) + (comCiclo ? ' dos gastos do período' : ' dos gastos do mês') : '') + '</div></button>';
+  }).join('') : '<div class="empty">' + (comCiclo ? 'Nenhum lugar visitado neste período.' : 'Nenhum lugar visitado neste mês.') + '</div>';
 
   /* --- Gráfico 3: gasto por mês, últimos 6 (toca → vai pro mês) --- */
   var months = [];
@@ -2797,18 +2998,23 @@ function renderHome() {
     var d = new Date(viewMonth.y, viewMonth.m - back, 1);
     var mk = monthKey(d.getFullYear(), d.getMonth());
     var mt = vis.filter(function (it) {
-      return it.type === 'recibo' && monthKeyOf(it.date) === mk;
+      return it.type === 'recibo' && periodKeyOf(it.date) === mk;
     }).reduce(function (s, it) { return s + it.amount; }, 0);
     months.push({ key: mk, y: d.getFullYear(), m: d.getMonth(), total: mt });
   }
   var maxMonth = Math.max.apply(null, months.map(function (x) { return x.total; }).concat([0]));
+  var sixMonthTotal = months.reduce(function (sum, x) { return sum + x.total; }, 0);
   $('monthBars').innerHTML = months.map(function (x) {
     var pct = maxMonth > 0 ? Math.round(x.total / maxMonth * 100) : 0;
     var label = MONTH_NAMES[x.m].slice(0, 3) + '/' + String(x.y).slice(2);
     return '<button type="button" class="barbtn' + (x.key === key ? ' on-month' : '') +
       '" data-monthbtn="' + x.key + '">' +
       '<div class="catbar-top"><span>' + label + '</span>' +
-      '<strong>' + fmtYen(x.total) + '</strong></div>' +
+      '<strong>' + fmtYen(x.total) +
+      ((typeof formatarPorcento === 'function' && formatarPorcento(x.total, sixMonthTotal))
+        ? ' <span class="pct">' + formatarPorcento(x.total, sixMonthTotal) + (comCiclo ? ' dos 6 períodos' : ' dos 6 meses') + '</span>' : '') +
+      '</strong></div>' +
+      (comCiclo ? '<div class="bar-sub">' + periodRangeLabel(x.y, x.m) + '</div>' : '') +
       '<div class="catbar-track"><div class="catbar-fill month-fill" style="width:' + pct + '%"></div></div></button>';
   }).join('');
 
@@ -2818,7 +3024,53 @@ function renderHome() {
   var dueTitleEl = $('dueTitle');
   if (dueTitleEl) dueTitleEl.textContent = 'Contas a vencer' + (due.length
     ? ' · ' + fmtYen(due.reduce(function (sum, it) { return sum + it.amount; }, 0)) : '');
-  $('dueList').innerHTML = due.length ? due.slice(0, 8).map(function (it) {
+  var dueSqEl = $('dueSquares');
+  if (dueSqEl) {
+    dueSqEl.innerHTML = due.length ? due.slice(0, 14).map(function (it) {
+      var refSq = it.dueDate || it.date;
+      var clsSq = refSq < today ? 'sq-overdue' : refSq === today ? 'sq-today' : 'sq-soon';
+      return '<button type="button" class="due-square ' + clsSq + '" data-open="' + esc(it.id) +
+        '" aria-label="Abrir conta que vence em ' + fmtDateBR(refSq) + '">' +
+        String(+refSq.slice(8, 10)) + '</button>';
+    }).join('') + (due.length > 14
+      ? '<button type="button" class="due-square more" data-breakdown="conta">+' + (due.length - 14) + '</button>' : '')
+      : '';
+  }
+  /* Caixa de decisão (v1.34-dev4): UMA pergunta por vez — a
+     conta mais urgente vencida ou vencendo em até 3 dias e não
+     adiada pra amanhã neste aparelho. Ela sai da lista abaixo
+     (não duplica) e volta pra lista se a pergunta for adiada.
+     Conta que vence longe não vira pergunta: segue na lista. */
+  var decision = due.filter(function (it) {
+    var dDec = daysUntil(it.dueDate || it.date);
+    return dDec != null && dDec <= 3 && decisionSnoozeUntil(it.id) <= today;
+  })[0] || null;
+  var decisionEl = $('dueDecision');
+  if (decisionEl) {
+    if (decision) {
+      var refDec = decision.dueDate || decision.date;
+      var dDec2 = daysUntil(refDec);
+      var whenDec = dDec2 < 0 ? 'Venceu há ' + Math.abs(dDec2) + (Math.abs(dDec2) === 1 ? ' dia' : ' dias')
+        : dDec2 === 0 ? 'Vence hoje' : 'Vence em ' + dDec2 + (dDec2 === 1 ? ' dia' : ' dias');
+      var totalDue = due.reduce(function (sum, it) { return sum + (it.amount || 0); }, 0);
+      var pctDue = (typeof formatarPorcento === 'function')
+        ? formatarPorcento(decision.amount, totalDue) : null;
+      decisionEl.innerHTML =
+        '<div class="decision-card" role="group" aria-label="Conta para decidir">' +
+        '<p class="decision-question"><strong>' + esc(decision.store || TYPES[decision.type]) +
+        '</strong> · ' + fmtYen(decision.amount) + '<br>' +
+        whenDec + ' (' + fmtDateBR(refDec) + '). Já pagou?</p>' +
+        (pctDue ? '<p class="decision-sub">É ' + pctDue + ' do total a vencer (' + fmtYen(totalDue) + ').</p>' : '') +
+        decisionProgressHtml(contasPagasPeriodo()) +
+        '<div class="decision-actions">' +
+        '<button type="button" class="decision-paid" data-decision-paid="' + esc(decision.id) + '">✔ Já paguei</button>' +
+        '<button type="button" class="decision-snooze" data-decision-snooze="' + esc(decision.id) + '">🔔 Lembrar amanhã</button>' +
+        '</div></div>';
+    } else decisionEl.innerHTML = '';
+  }
+  var restDue = decision ? due.filter(function (it) { return it.id !== decision.id; }) : due;
+  var shownDue = decision ? 4 : 5;
+  $('dueList').innerHTML = restDue.length ? restDue.slice(0, shownDue).map(function (it) {
     var ref = it.dueDate || it.date;
     var overdue = ref < today;
     var d = daysUntil(ref);
@@ -2826,7 +3078,9 @@ function renderHome() {
       : d === 0 ? 'vence hoje' : 'vence em ' + d + (d === 1 ? ' dia' : ' dias');
     return '<div class="due-row">' + itemRow(it, '<span class="badge' + (overdue ? ' overdue' : '') + '">' + when + ' • ' + fmtDateBR(ref) + '</span>') +
       '<button type="button" class="paid-quick" data-paid-toggle="' + esc(it.id) + '">✔ Paga</button></div>';
-  }).join('') : '<div class="empty">Nenhuma conta pendente. 🎉</div>';
+  }).join('') + (restDue.length > shownDue
+    ? '<button type="button" class="big" data-breakdown="conta">Ver as outras ' + (restDue.length - shownDue) + ' contas ›</button>' : '')
+    : (due.length ? '' : '<div class="empty">Nenhuma conta pendente. 🎉</div>');
 
   var promos = vis.filter(function (it) {
     return it.type === 'promocao' && (!it.validUntil || it.validUntil >= today);
@@ -2883,12 +3137,14 @@ function itemRow(it, badgeHtml) {
 function renderCosts() {
   var key = monthKey(viewMonth.y, viewMonth.m);
   var vis = visibleItems(); /* v1.28: mesma régua da Início, com o filtro do modo */
-  $('costsMonthLabel').textContent = monthLabel(viewMonth.y, viewMonth.m);
+  setPeriodLabel($('costsMonthLabel'), viewMonth.y, viewMonth.m);
+  var ctlEl = $('costsTotalLabel');
+  if (ctlEl) ctlEl.textContent = cycleCloseDay() ? 'Total do período' : 'Total do mês';
   var monthReceipts = vis.filter(function (it) {
-    return it.type === 'recibo' && monthKeyOf(it.date) === key;
+    return it.type === 'recibo' && periodKeyOf(it.date) === key;
   });
   var monthBills = vis.filter(function (it) {
-    return it.type === 'conta' && monthKeyOf(it.dueDate || it.date) === key;
+    return it.type === 'conta' && periodKeyOf(it.dueDate || it.date) === key;
   });
   var varTotal = monthReceipts.reduce(function (s, it) { return s + it.amount; }, 0);
   var fixTotal = monthBills.reduce(function (s, it) { return s + it.amount; }, 0);
@@ -2897,10 +3153,10 @@ function renderCosts() {
   ctEl.textContent = fmtYen(total);
   ctEl.className = 'total-value ' + moneyClass(total, 'out');
   var cfEl = $('costsFixed');
-  cfEl.textContent = fmtYen(fixTotal);
+  cfEl.textContent = fmtYen(fixTotal) + ((typeof formatarPorcento==='function' && formatarPorcento(fixTotal,total)) ? ' · ' + formatarPorcento(fixTotal,total) : '');
   cfEl.className = 'split-value ' + moneyClass(fixTotal, 'out');
   var cvEl = $('costsVar');
-  cvEl.textContent = fmtYen(varTotal);
+  cvEl.textContent = fmtYen(varTotal) + ((typeof formatarPorcento==='function' && formatarPorcento(varTotal,total)) ? ' · ' + formatarPorcento(varTotal,total) : '');
   cvEl.className = 'split-value ' + moneyClass(varTotal, 'out');
   var bills = monthBills.slice().sort(function (a, b) {
     return String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date));
@@ -2927,29 +3183,27 @@ function renderHistory() {
     $('historyList').innerHTML = '<div class="card"><div class="empty">Nada por aqui ainda. Toque em ＋ Adicionar para fotografar o primeiro papel.</div></div>';
     return;
   }
-  /* v1.33: histórico agrupado por NICHO (categoria), recolhível,
-     com subtotal do mês no cabeçalho do grupo — nada de lista
-     extensa corrida. Dentro do grupo, os cards. Busca/filtros
-     continuam valendo por cima (a lista já vem filtrada). */
-  var nicheOf = function (it) {
-    if (it.type === 'conta') return '📄 Contas';
-    if (it.type === 'promocao') return '🏷️ Promoções';
-    if (it.type === 'transferencia') return '🔁 Transferências';
-    return it.category || 'Outros';
-  };
-  var curKey = monthKey(viewMonth.y, viewMonth.m);
+  /* Redistribuição 2026-12-20: histórico agrupado por MÊS
+     (pilha de notas), foto pequena à esquerda (itemRow), busca
+     fixa no topo. Mês do recibo = data do recibo; conta =
+     vencimento (mesma régua dos totais). Cada mês mostra o
+     subtotal e a % dele no total mostrado. Mês atual/primeiro
+     abre; os outros abrem no toque. Buscando, tudo abre. */
   var groups = {}, order = [];
+  var shownTotal = 0;
   list.forEach(function (it) {
-    var g = nicheOf(it);
+    var refDate = it.type === 'conta' ? (it.dueDate || it.date) : it.date;
+    var g = periodKeyOf(refDate) || 'sem-data';
     if (!groups[g]) { groups[g] = { items: [], monthTotal: 0 }; order.push(g); }
     groups[g].items.push(it);
-    var refDate = it.type === 'conta' ? (it.dueDate || it.date) : it.date;
-    if (monthKeyOf(refDate) === curKey && (it.type === 'recibo' || it.type === 'conta')) {
+    if (it.type === 'recibo' || it.type === 'conta') {
       groups[g].monthTotal += it.amount || 0;
+      shownTotal += it.amount || 0;
     }
   });
-  order.sort(function (a, b) { return groups[b].monthTotal - groups[a].monthTotal; });
-  var html = order.map(function (g) {
+  order.sort().reverse();
+  var searching = !!(filters.search || filters.type !== 'todos' || filters.category !== 'todas');
+  var html = order.map(function (g, idx) {
     var grp = groups[g];
     var rows = grp.items.map(function (it) {
       var badge = '';
@@ -2964,9 +3218,17 @@ function renderHistory() {
       }
       return itemRow(it, badge);
     }).join('');
-    return '<details class="niche" open><summary><span>' + esc(g) + '</span>' +
-      '<strong>' + (grp.monthTotal ? fmtYen(grp.monthTotal) + ' no mês' : grp.items.length + (grp.items.length === 1 ? ' item' : ' itens')) +
-      '</strong></summary>' + rows + '</details>';
+    var titulo = g === 'sem-data' ? 'Sem data'
+      : monthLabel(+g.slice(0, 4), +g.slice(5, 7) - 1) +
+        (cycleCloseDay() ? ' · ' + periodRangeLabel(+g.slice(0, 4), +g.slice(5, 7) - 1) : '');
+    var pctMes = (typeof formatarPorcento === 'function' && grp.monthTotal > 0)
+      ? formatarPorcento(grp.monthTotal, shownTotal) : null;
+    return '<details class="niche month-niche" data-month-group="' + esc(g) + '"' +
+      (searching || idx === 0 ? ' open' : '') + '><summary><span class="month-group-head">' +
+      '<span>' + esc(titulo) + '</span><strong>' +
+      (grp.monthTotal ? fmtYen(grp.monthTotal) + (pctMes ? ' <span class="pct">' + pctMes + ' do mostrado</span>' : '')
+        : grp.items.length + (grp.items.length === 1 ? ' item' : ' itens')) +
+      '</strong></span></summary>' + rows + '</details>';
   }).join('');
   $('historyList').innerHTML = html;
 }
@@ -3593,7 +3855,6 @@ function saveFromForm() {
       }
     }
     items = items.map(function (x) { return x.id === editingId ? sanitizeItem(data) || data : x; });
-    toastAction('Item atualizado ✔', 'Desfazer', undoSave);
   } else {
     data.place = normalizePlaceName(data.store);
     /* v1.28: item novo nasce com o carimbo deste aparelho (sem
@@ -3611,11 +3872,18 @@ function saveFromForm() {
       data.branch = pendingExtracted.branch || '';
     }
     items.push(sanitizeItem(data) || data);
-    toastAction('Salvo ✔', 'Desfazer', undoSave);
   }
+  var wasEditing = !!editingId;
   saveItems(items);
+  toastAction(savedFeedbackText(data, wasEditing), 'Desfazer', undoSave);
+  pulseHomeTotal = true;
   editingId = null; pendingPhoto = null; pendingLink = ''; pendingExtracted = null;
-  viewMonth = { y: +(data.date.slice(0, 4)), m: (+(data.date.slice(5, 7))) - 1 };
+  /* Com ciclo configurado, volta pro período do lançamento
+     (conta pelo vencimento, recibo pela data) — o total na tela
+     inclui o que acabou de salvar. Sem ciclo, como sempre. */
+  viewMonth = cycleCloseDay()
+    ? periodOfDate(data.type === 'conta' ? (data.dueDate || data.date) : data.date)
+    : { y: +(data.date.slice(0, 4)), m: (+(data.date.slice(5, 7))) - 1 };
   renderHome();
   showView('home');
 }
@@ -3657,11 +3925,13 @@ function saveExtractedItem(data, photo, link) {
   });
   items.push(item);
   saveItems(items);
-  viewMonth = { y: +(item.date.slice(0, 4)), m: (+(item.date.slice(5, 7))) - 1 };
+  viewMonth = cycleCloseDay()
+    ? periodOfDate(item.type === 'conta' ? (item.dueDate || item.date) : item.date)
+    : { y: +(item.date.slice(0, 4)), m: (+(item.date.slice(5, 7))) - 1 };
+  pulseHomeTotal = true;
   renderHome();
   showView('home');
-  var summary = 'Salvo ✔ ' + (item.store || TYPES[item.type]) +
-    (item.amount > 0 ? ' · ' + fmtYen(item.amount) : '');
+  var summary = savedFeedbackText(item, false) + ' ' + (item.store || TYPES[item.type]);
   toastAction(summary + ' — se algo estiver errado, toque no item pra corrigir.', 'Desfazer', function () {
     restoreState(undoSnap);
     viewMonth = undoMonth;
@@ -4273,7 +4543,8 @@ function startQR() {
 function buildBackupPayload() {
   return {
     app: 'recibos-jp', version: 1, exportedAt: new Date().toISOString(),
-    items: items, deleted: tombstones
+    items: items, deleted: tombstones,
+    futuro: (typeof futuro !== 'undefined') ? futuro : undefined
   };
 }
 function exportBackup() {
@@ -4329,25 +4600,46 @@ function excelSheets() {
   var byMonth = {};
   items.forEach(function (it) {
     var key = null, campo = null;
-    if (it.type === 'recibo') { key = monthKeyOf(it.date); campo = 'gastos'; }
-    else if (it.type === 'conta') { key = monthKeyOf(it.dueDate || it.date); campo = 'despesas'; }
+    if (it.type === 'recibo') { key = periodKeyOf(it.date); campo = 'gastos'; }
+    else if (it.type === 'conta') { key = periodKeyOf(it.dueDate || it.date); campo = 'despesas'; }
     if (!key || !campo) return;
     if (!byMonth[key]) byMonth[key] = { gastos: 0, despesas: 0 };
     byMonth[key][campo] += Number(it.amount) || 0;
   });
-  var mrows = [['Mês', 'Gastos — recibos (¥)', 'Despesas — contas (¥)', 'Total (¥)']];
+  var cicloExcel = cycleCloseDay();
+  var mrows = [[cicloExcel ? 'Período (ciclo)' : 'Mês', 'Gastos — recibos (¥)', 'Despesas — contas (¥)', 'Total (¥)']];
   var totG = 0, totD = 0;
   Object.keys(byMonth).sort().forEach(function (key) {
     var g = byMonth[key].gastos, d = byMonth[key].despesas;
     totG += g; totD += d;
-    mrows.push([monthLabel(+(key.slice(0, 4)), +(key.slice(5, 7)) - 1), g, d, g + d]);
+    var rotuloPeriodo = monthLabel(+(key.slice(0, 4)), +(key.slice(5, 7)) - 1) +
+      (cicloExcel ? ' (' + periodRangeLabel(+(key.slice(0, 4)), +(key.slice(5, 7)) - 1) + ')' : '');
+    mrows.push([rotuloPeriodo, g, d, g + d]);
   });
   if (mrows.length > 1) mrows.push(['Total geral', totG, totD, totG + totD]);
 
-  return [
+  /* v1.34-dev: distribuição por categoria com % como número real
+     (só ¥ — este app não mistura moeda) + abas do Futuro. */
+  var byCatAll = {}, totalCat = 0;
+  items.forEach(function (it) {
+    if (it.type !== 'recibo' && it.type !== 'conta') return;
+    byCatAll[it.category] = (byCatAll[it.category] || 0) + (Number(it.amount) || 0);
+    totalCat += Number(it.amount) || 0;
+  });
+  var crows = [['Categoria', 'Valor (¥)', '% do total']];
+  Object.keys(byCatAll).sort(function (a, b) { return byCatAll[b] - byCatAll[a]; }).forEach(function (c) {
+    crows.push([c, byCatAll[c],
+      (typeof porcentoNumero === 'function' && porcentoNumero(byCatAll[c], totalCat) != null)
+        ? { v: porcentoNumero(byCatAll[c], totalCat), fmt: 'pct' } : '']);
+  });
+  if (crows.length > 1) crows.push(['Total', totalCat, { v: 1, fmt: 'pct' }]);
+  var sheets = [
     { name: 'Lançamentos', rows: rows },
-    { name: 'Resumo mensal', rows: mrows }
+    { name: 'Resumo mensal', rows: mrows },
+    { name: 'Categorias', rows: crows }
   ];
+  if (typeof futuroExcelSheets === 'function') sheets = sheets.concat(futuroExcelSheets());
+  return sheets;
 }
 function buildXlsx(sheets) {
   function escX(s) {
@@ -4362,6 +4654,8 @@ function buildXlsx(sheets) {
     var body = rows.map(function (row, ri) {
       return '<row r="' + (ri + 1) + '">' + row.map(function (cell, ci) {
         var ref = colRef(ci) + (ri + 1);
+        if (cell && typeof cell === 'object' && cell.fmt === 'pct' && isFinite(cell.v))
+          return '<c r="' + ref + '" s="1"><v>' + cell.v + '</v></c>';
         if (typeof cell === 'number' && isFinite(cell)) return '<c r="' + ref + '"><v>' + cell + '</v></c>';
         if (cell === '' || cell == null) return '<c r="' + ref + '"/>';
         return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + escX(cell) + '</t></is></c>';
@@ -4371,10 +4665,11 @@ function buildXlsx(sheets) {
   }
   var names = sheets.map(function (s, i) { return s.name || ('Planilha ' + (i + 1)); });
   var files = [
-    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + names.map(function (n, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>' },
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + names.map(function (n, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>' },
     { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
     { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + names.map(function (n, i) { return '<sheet name="' + escX(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>' },
-    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + names.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '</Relationships>' }
+    { name: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>' },
+    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + names.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' }
   ];
   sheets.forEach(function (s, i) { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s.rows || []) }); });
   var enc = new TextEncoder();
@@ -4434,7 +4729,7 @@ function exportExcel() {
    campo `deleted`) entra como lista vazia: compatível, e as
    lápides LOCAIS continuam valendo. `removed` no resultado
    conta quantos itens locais saíram pelas lápides. */
-function applyIncomingItems(incoming, incomingDeleted, opts) {
+function applyIncomingItems(incoming, incomingDeleted, opts, incomingFuturo) {
   if (Array.isArray(incomingDeleted)) mergeTombstones(incomingDeleted);
   var beforeCount = items.length;
   items = items.filter(function (it) { return !isTombstoned(it.id); });
@@ -4444,6 +4739,8 @@ function applyIncomingItems(incoming, incomingDeleted, opts) {
   });
   var res = mergeImport(items, filtered, opts);
   items = res.items;
+  /* v1.34-dev: futuro junta por id; backup antigo (sem campo) não apaga */
+  if (incomingFuturo && typeof futuroMerge === 'function') futuroMerge(incomingFuturo);
   res.removed = removed;
   /* Aplicar a nuvem não é mudança local: grava sem marcar a
      pendência de subida (v1.25) e sem agendar subida por isso —
@@ -4465,7 +4762,7 @@ function importBackup(file) {
       /* v1.28: as lápides LOCAIS filtram a importação (backup
          velho não ressuscita excluído) e as do arquivo, se
          houver, se unem às locais. */
-      var res = applyIncomingItems(incoming, Array.isArray(parsed) ? null : parsed.deleted);
+      var res = applyIncomingItems(incoming, Array.isArray(parsed) ? null : parsed.deleted, null, Array.isArray(parsed) ? null : parsed.futuro);
       /* Importar arquivo É mudança local (v1.25): marca a pendência
          e agenda a subida, como qualquer lançamento. */
       markDriveDirty();
@@ -4649,7 +4946,7 @@ function driveDownload() {
     }
     /* Mesma junção do importar arquivo — desde a v1.28, com as
        lápides: o que foi excluído em outro aparelho sai daqui. */
-    var res = applyIncomingItems(data.items, data.deleted);
+    var res = applyIncomingItems(data.items, data.deleted, null, data.futuro);
     localStorage.setItem('rec-driveLastDown', String(Date.now()));
     if (r.updatedAt) localStorage.setItem('rec-driveRemoteAt', String(r.updatedAt));
     driveSetStatus('');
@@ -4741,9 +5038,9 @@ function autoSyncConfigured() {
 }
 
 /* Aplica o que veio da nuvem sem disparar nova subida. */
-function autoSyncApply(itemsIn, deletedIn) {
+function autoSyncApply(itemsIn, deletedIn, futuroIn) {
   autoSyncApplyingRemote = true;
-  try { return applyIncomingItems(itemsIn, deletedIn, { protectLocalOnTie: driveIsDirty() }); }
+  try { return applyIncomingItems(itemsIn, deletedIn, { protectLocalOnTie: driveIsDirty() }, futuroIn); }
   finally { autoSyncApplyingRemote = false; }
 }
 
@@ -4755,7 +5052,7 @@ function autoSyncPull() {
     if (!r.exists || !r.data) return false;
     var data = r.data;
     if (!data || typeof data !== 'object' || data.app !== 'recibos-jp' || !Array.isArray(data.items)) return false;
-    var res = autoSyncApply(data.items, data.deleted);
+    var res = autoSyncApply(data.items, data.deleted, data.futuro);
     localStorage.setItem('rec-driveLastDown', String(Date.now()));
     if (r.updatedAt) localStorage.setItem('rec-driveRemoteAt', String(r.updatedAt));
     driveRenderSync();
@@ -4782,7 +5079,7 @@ function autoSyncPush() {
          sair limpo, com a lápide dentro. */
       var data = r.data;
       if (data && typeof data === 'object' && data.app === 'recibos-jp' && Array.isArray(data.items)) {
-        autoSyncApply(data.items, data.deleted);
+        autoSyncApply(data.items, data.deleted, data.futuro);
       }
     }
     sentDigest = stateDigest();
@@ -4879,11 +5176,45 @@ function renderConfig() {
   if (bi) bi.classList.toggle('on', mode === 'individual');
   var dn = $('cfgDeviceName');
   if (dn) dn.value = deviceName();
+  var cd = $('cfgCycleDay');
+  if (cd) cd.value = cycleCloseDay() || '';
+  renderCycleExample();
   var p = loadProfile();
   Object.keys(PROFILE_INPUTS).forEach(function (f) {
     var el = $(PROFILE_INPUTS[f]);
     if (el) el.value = p[f] || '';
   });
+}
+/* Exemplo ao vivo do campo do ciclo (⚙️ Ajustes): mostra o
+   período de agora com o dia digitado, antes de salvar — a
+   pessoa confere com os próprios olhos o que vai somar. */
+function renderCycleExample() {
+  var el = $('cfgCycleExample'), input = $('cfgCycleDay');
+  if (!el || !input) return;
+  var v = parseInt(input.value, 10);
+  if (!(v >= 1 && v <= 31)) {
+    el.textContent = 'Sem dia escolhido: vale o mês do calendário, do dia 1 ao último dia do mês.';
+    return;
+  }
+  var key = periodKeyOf(todayISO(), v);
+  var r = periodRange(+key.slice(0, 4), +key.slice(5, 7) - 1, v);
+  el.textContent = 'Exemplo: fechando no dia ' + v + ', o período de agora vai de ' +
+    (+r.start.slice(8, 10)) + ' de ' + MONTH_NAMES[+r.start.slice(5, 7) - 1] + ' a ' +
+    (+r.end.slice(8, 10)) + ' de ' + MONTH_NAMES[+r.end.slice(5, 7) - 1] +
+    '. Um gasto do dia seguinte ao fechamento já entra no período seguinte.';
+}
+/* Salva (ou limpa, v = null) o dia do ciclo neste aparelho e
+   volta pro período de agora, pra pessoa ver o total novo. */
+function setCycleCloseDay(v) {
+  try {
+    if (v) localStorage.setItem('rec-cycleCloseDay', String(v));
+    else localStorage.removeItem('rec-cycleCloseDay');
+  } catch (e) {}
+  viewMonth = periodOfDate(todayISO());
+  renderConfig();
+  renderHome();
+  toast(v ? 'Ciclo fechando no dia ' + v + ' ✔ Os totais agora somam nesse período.'
+          : 'Voltou pro mês do calendário (dia 1 ao último dia) ✔');
 }
 function setAppMode(mode) {
   try { localStorage.setItem('rec-mode', mode); } catch (e) {}
@@ -4922,7 +5253,6 @@ function bindEvents() {
      começando pelo Recibo (o lançamento mais comum) — começo
      previsível, sem herdar a porta da vez anterior. */
   $('tabAdd').onclick = function () { selectAddDoor('recibo'); showView('add'); };
-  $('tabPlaces').onclick = function () { renderPlaces(); showView('places'); };
   $('tabHistory').onclick = function () { detailReturn = 'history'; renderHistory(); showView('history'); };
   $('tabCosts').onclick = function () { renderCosts(); showView('costs'); };
   $('btnBackup').onclick = function () { renderBackupInfo(); driveRenderSync(); showView('backup'); };
@@ -4934,6 +5264,22 @@ function bindEvents() {
   if (cfgModeF) cfgModeF.onclick = function () { setAppMode('familia'); };
   var cfgModeI = $('cfgModeIndividual');
   if (cfgModeI) cfgModeI.onclick = function () { setAppMode('individual'); };
+  /* v1.34-dev3: campo do ciclo (com guarda, HTML antigo em cache). */
+  var cfgCycleDayEl = $('cfgCycleDay');
+  if (cfgCycleDayEl) cfgCycleDayEl.addEventListener('input', renderCycleExample);
+  var cfgSaveCycleEl = $('cfgSaveCycle');
+  if (cfgSaveCycleEl) cfgSaveCycleEl.onclick = function () {
+    var raw = String(($('cfgCycleDay') || {}).value || '').trim();
+    if (!raw) { setCycleCloseDay(null); return; }
+    var v = parseInt(raw, 10);
+    if (!(v >= 1 && v <= 31) || String(v) !== raw.replace(/^0+/, '')) {
+      toast('Digite um dia de 1 a 31 — ou deixe vazio pro mês do calendário.');
+      return;
+    }
+    setCycleCloseDay(v);
+  };
+  var cfgClearCycleEl = $('cfgClearCycle');
+  if (cfgClearCycleEl) cfgClearCycleEl.onclick = function () { setCycleCloseDay(null); };
   var cfgSaveDeviceEl = $('cfgSaveDevice');
   if (cfgSaveDeviceEl) cfgSaveDeviceEl.onclick = function () {
     var v = String($('cfgDeviceName').value || '').trim().slice(0, 60);
@@ -5081,6 +5427,12 @@ function bindEvents() {
 
   document.addEventListener('click', function (ev) {
     if (!ev.target.closest) return;
+    var op = ev.target.closest('[data-open-places]');
+    if (op) {
+      placesReturnView = op.closest && op.closest('#view-history') ? 'history' : 'home';
+      renderPlaces(); showView('places');
+      return;
+    }
     var mb = ev.target.closest('[data-monthbtn]');
     if (mb) {
       var p = mb.getAttribute('data-monthbtn').split('-');
@@ -5089,11 +5441,47 @@ function bindEvents() {
       showView('home');
       return;
     }
+    /* Caixa de decisão (v1.34-dev4): adiar só cala a pergunta
+       até amanhã neste aparelho; pagar grava igual ao ✔ Paga. */
+    var ds = ev.target.closest('[data-decision-snooze]');
+    if (ds) {
+      snoozeDecision(ds.getAttribute('data-decision-snooze'));
+      toast('Tá bom — amanhã eu pergunto de novo. A conta continua em Contas a vencer.');
+      renderHome();
+      return;
+    }
+    var dp = ev.target.closest('[data-decision-paid]');
+    if (dp) {
+      var dit = items.find(function (x) { return x.id === dp.getAttribute('data-decision-paid'); });
+      if (!dit || dit.paid) return;
+      var progAntes = contasPagasPeriodo();
+      dit.paid = true;
+      saveItems(items);
+      var progDepois = contasPagasPeriodo();
+      toast('Conta marcada como paga ✔ Saiu de Contas a vencer. ' + dueRemainingText());
+      var card = dp.closest ? dp.closest('.decision-card') : null;
+      var reduzMov = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (card && !reduzMov) {
+        /* Confirmação que se vê: ✓ desenhado em ~200ms e a %
+           de contas pagas subindo, depois a tela se refaz. */
+        card.className = 'decision-card decision-done-card';
+        card.innerHTML =
+          '<svg class="decision-check" viewBox="0 0 52 52" aria-hidden="true">' +
+          '<path d="M14 27l8 8 16-18"/></svg>' +
+          '<p class="decision-done"><strong>Pago ✔</strong></p>' +
+          decisionProgressHtml(progDepois, progAntes.pct) +
+          '<p class="decision-sub">' + esc(dueRemainingText()) + '</p>';
+        setTimeout(renderHome, 350);
+      } else renderHome();
+      return;
+    }
     var pt = ev.target.closest('[data-paid-toggle]');
     if (pt) {
       var pit = items.find(function (x) { return x.id === pt.getAttribute('data-paid-toggle'); });
       if (pit) { pit.paid = !pit.paid; saveItems(items);
-        toast(pit.paid ? 'Conta marcada como paga ✔' : 'Conta marcada como a pagar.');
+        toast(pit.paid ? 'Conta marcada como paga ✔ Saiu de Contas a vencer. ' + dueRemainingText()
+                       : 'Conta marcada como a pagar. ' + dueRemainingText());
         renderHome(); }
       return;
     }
@@ -5136,7 +5524,7 @@ function bindEvents() {
       var kind = kpi.getAttribute('data-kpi');
       if (kind === 'receipts') { filters.type = 'recibo'; filters.category = 'todas';
         renderHistory(); showView('history'); }
-      else if (kind === 'places') { renderPlaces(); showView('places'); }
+      else if (kind === 'places') { placesReturnView = 'home'; renderPlaces(); showView('places'); }
       else toast('Ticket médio = gastos do mês ÷ nº de recibos do mês.');
       return;
     }
@@ -5144,24 +5532,33 @@ function bindEvents() {
     if (cb) { openHistoryCategory(cb.getAttribute('data-cat')); return; }
     var pl = ev.target.closest('[data-place]');
     if (pl) {
-      placeReturn = pl.closest && pl.closest('#view-home') ? 'home' : 'places';
+      placeReturn = pl.closest && pl.closest('#view-home') ? 'home'
+        : (pl.closest && pl.closest('#view-history') ? 'history' : 'places');
       renderPlaceDetail(pl.getAttribute('data-place'));
       return;
     }
     var el = ev.target.closest('[data-open]');
     if (el) {
       detailReturn = el.closest && el.closest('#view-place') ? 'place'
-        : (el.closest && el.closest('#view-costs') ? 'costs' : 'history');
+        : (el.closest && el.closest('#view-costs') ? 'costs'
+        : (el.closest && el.closest('#view-home') ? 'home' : 'history'));
       renderDetail(el.getAttribute('data-open'));
     }
   });
   $('btnBackPlace').onclick = function () {
     if (placeReturn === 'home') { renderHome(); showView('home'); }
+    else if (placeReturn === 'history') { renderHistory(); showView('history'); }
     else { renderPlaces(); showView('places'); }
+  };
+  var btnBackPlacesEl = $('btnBackPlaces');
+  if (btnBackPlacesEl) btnBackPlacesEl.onclick = function () {
+    if (placesReturnView === 'history') { renderHistory(); showView('history'); }
+    else { renderHome(); showView('home'); }
   };
   $('btnBackDetail').onclick = function () {
     if (detailReturn === 'place' && currentPlace) { renderPlaceDetail(currentPlace); return; }
     if (detailReturn === 'costs') { renderCosts(); showView('costs'); return; }
+    if (detailReturn === 'home') { renderHome(); showView('home'); return; }
     renderHistory(); showView('history');
   };
   $('btnEdit').onclick = function () {
@@ -5195,7 +5592,8 @@ function bindEvents() {
     if (!it) return;
     it.paid = !it.paid;
     saveItems(items);
-    toast(it.paid ? 'Conta marcada como paga ✔' : 'Conta marcada como a pagar.');
+    toast(it.paid ? 'Conta marcada como paga ✔ Saiu de Contas a vencer. ' + dueRemainingText()
+                  : 'Conta marcada como a pagar. ' + dueRemainingText());
     renderDetail(currentDetailId);
   };
   /* v1.15 (com guarda: HTML antigo em cache não tem o botão). */
@@ -5222,7 +5620,8 @@ function bindEvents() {
   bindSaveWarn();
 }
 
-/* Rodapé de versão (v1.8): "Meus Recibos JP · versão X.Y" no fim
+/* Rodapé que fecha + versão (v1.8; v1.34-dev4 ganha isotipo
+   sozinho e "Valorizando cada momento."): "Meus Recibos JP · versão X.Y" no fim
    das telas Início e Backup — é assim que o usuário confirma que a
    atualização chegou (nos outros apps ele confere a versão em
    Ajustes). A fonte única é APP_VERSION. O texto é preenchido pelo
@@ -5231,8 +5630,9 @@ function bindEvents() {
 function renderVersionFooter(doc) {
   var d = doc || (typeof document !== 'undefined' ? document : null);
   if (!d || !d.getElementById || !d.createElement) return '';
-  var text = 'Meus Recibos JP · versão ' + APP_VERSION;
-  var views = ['view-home', 'view-backup', 'view-config'];
+  var text = 'Meus Recibos JP · versão ' + APP_VERSION +
+    (APP_VERSION.indexOf('-dev') >= 0 ? ' · cópia adiantada, não publicada' : '');
+  var views = ['view-home', 'view-backup', 'view-config', 'view-costs', 'view-futuro', 'view-futuro-detalhe'];
   for (var i = 0; i < views.length; i++) {
     var view = d.getElementById(views[i]);
     if (!view || !view.appendChild) continue;
@@ -5246,7 +5646,14 @@ function renderVersionFooter(doc) {
       found.className = 'app-version';
       view.appendChild(found);
     }
-    found.textContent = text;
+    /* Rodapé que fecha (v1.34-dev4): isotipo sozinho — sem
+       "Salro" ao lado (regra da assinatura) —, frase da casa
+       e a versão conferível embaixo. */
+    found.className = 'app-version salro-footer';
+    found.innerHTML =
+      '<img src="isotipo.png" alt="" aria-hidden="true" onerror="this.style.display=\'none\'">' +
+      '<div class="salro-footer-phrase">Valorizando cada momento.</div>' +
+      '<div class="salro-footer-version">' + esc(text) + '</div>';
   }
   return text;
 }
@@ -5272,8 +5679,9 @@ function applyDeepLink() {
 
 var bootPromise = null;
 function init() {
-  var now = new Date();
-  viewMonth = { y: now.getFullYear(), m: now.getMonth() };
+  /* Abre no período que contém hoje (mês do calendário, ou o
+     ciclo configurado neste aparelho). */
+  viewMonth = periodOfDate(todayISO());
   fillSelects();
   bindEvents();
   renderVersionFooter();
@@ -5341,7 +5749,7 @@ if (typeof module !== 'undefined' && module.exports) {
     findAllDates: findAllDates,
     fmtYen: fmtYen, fmtDateBR: fmtDateBR, mergeImport: mergeImport,
     sanitizeItem: sanitizeItem, transferRoute: transferRoute, CATEGORIES: CATEGORIES,
-    buildBackupPayload: buildBackupPayload,
+    buildBackupPayload: buildBackupPayload, excelSheets: excelSheets, buildXlsx: buildXlsx, moneyClass: moneyClass,
     APP_VERSION: APP_VERSION, renderVersionFooter: renderVersionFooter,
     hasTotalsMarkers: hasTotalsMarkers,
     aiReadingToFormData: aiReadingToFormData, callAiRead: callAiRead,
@@ -5377,6 +5785,11 @@ if (typeof module !== 'undefined' && module.exports) {
     getAddDoor: function () { return addDoor; },
     snapshotState: snapshotState, restoreState: restoreState,
     toastAction: toastAction, applyDeepLink: applyDeepLink,
-    getTombstonesRef: function () { return tombstones; }
+    getTombstonesRef: function () { return tombstones; },
+    /* v1.34-dev3: ciclo editável */
+    cycleCloseDay: cycleCloseDay, periodKeyOf: periodKeyOf,
+    periodRange: periodRange, periodRangeLabel: periodRangeLabel,
+    periodOfDate: periodOfDate, monthTotalForKey: monthTotalForKey,
+    savedFeedbackText: savedFeedbackText
   };
 }

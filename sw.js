@@ -1,13 +1,15 @@
 /* Meus Recibos JP — service worker: network-first, offline fallback */
-const CACHE = 'recibos-jp-v1-33-2';
+const CACHE = 'recibos-jp-v1-34-0';
 const SHELL = [
   './',
   './index.html',
   './app.js',
   './styles.css',
   './manifest.webmanifest',
+  './futuro.js',
   './IMG_6760.png',
-  './IMG_6759.png'
+  './IMG_6759.png',
+  './IMG_6758.png'
 ];
 
 self.addEventListener('install', (event) => {
