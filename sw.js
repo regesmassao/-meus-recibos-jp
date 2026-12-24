@@ -1,5 +1,5 @@
 /* Meus Recibos JP — service worker: network-first, offline fallback */
-const CACHE = 'recibos-jp-v1-35-0';
+const CACHE = 'recibos-jp-v1-35-1';
 const SHELL = [
   './',
   './index.html',
@@ -34,7 +34,7 @@ self.addEventListener('fetch', (event) => {
     fetch(req)
       .then((res) => {
         const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {/* rede/resposta falhou: segue com o que já está na tela */});
         return res;
       })
       .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
