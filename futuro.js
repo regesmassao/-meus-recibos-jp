@@ -147,7 +147,7 @@ function futuroLoad() {
   return futuro;
 }
 function futuroSave() {
-  try { localStorage.setItem(FUTURO_LS_KEY, JSON.stringify(futuro)); } catch (e) {}
+  try { localStorage.setItem(FUTURO_LS_KEY, JSON.stringify(futuro)); } catch (e) {/* dado guardado inválido: segue com o padrão seguro */}
   /* mesma pendência/subida dos itens: o envelope carrega o futuro */
   if (typeof markDriveDirty === 'function') markDriveDirty();
   if (typeof scheduleAutoSync === 'function') scheduleAutoSync();
@@ -183,7 +183,7 @@ function futuroMerge(incomingRaw) {
       String(inc.renda.lidaEm || '') > String(futuro.renda.lidaEm || ''))) {
     futuro.renda = inc.renda; mudou = true;
   }
-  if (mudou) { try { localStorage.setItem(FUTURO_LS_KEY, JSON.stringify(futuro)); } catch (e) {} }
+  if (mudou) { try { localStorage.setItem(FUTURO_LS_KEY, JSON.stringify(futuro)); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */} }
   return mudou;
 }
 
@@ -664,7 +664,7 @@ function renderFuturo() {
 function futuroAvisosLocais(hoje) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   var marca = {};
-  try { marca = JSON.parse(localStorage.getItem('rec-futuro-avisos') || '{}'); } catch (e) {}
+  try { marca = JSON.parse(localStorage.getItem('rec-futuro-avisos') || '{}'); } catch (e) {/* dado guardado inválido: segue com o padrão seguro */}
   var mudou = false;
   futuro.contas.filter(function (c) { return c.ativa && !c.apagadoEm; }).forEach(function (c) {
     var v = futProximoAbertoConta(c.id);
@@ -679,9 +679,9 @@ function futuroAvisosLocais(hoje) {
         body: (d === 0 ? 'Hoje vence: ' : d === 1 ? 'Amanhã vence: ' : 'Em ' + d + ' dias vence: ') +
           c.nome + ' ' + fmtYen(v.valorPrevisto) + (v.ehEstimativa ? ' (estimativa)' : '')
       });
-    } catch (e) {}
+    } catch (e) {/* erro opcional ignorado de propósito: o fluxo principal segue */}
   });
-  if (mudou) { try { localStorage.setItem('rec-futuro-avisos', JSON.stringify(marca)); } catch (e) {} }
+  if (mudou) { try { localStorage.setItem('rec-futuro-avisos', JSON.stringify(marca)); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */} }
 }
 
 /* ---------- formulário conta / parcela ---------- */

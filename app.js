@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.0'; /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.1'; /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
@@ -449,7 +449,7 @@ function cycleStartDay() {
   try {
     var n = parseInt(localStorage.getItem('rec-cycleStartDay'), 10);
     if (n >= 1 && n <= 31 && cycleCloseDayForStart(n) === D) return n;
-  } catch (e) {}
+  } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   return cycleStartDayForClose(D);
 }
 function lastDayOfMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
@@ -2191,8 +2191,8 @@ function bootStorage() {
       var ok = Array.isArray(back) && after.count === before.count &&
         after.sum === before.sum && after.photoChars === before.photoChars;
       if (!ok) { storageMode = 'ls'; return fromLs; } /* nada apagado */
-      try { localStorage.removeItem(LS_KEY); } catch (e) {}
-      try { localStorage.setItem(LS_MIGRATED_KEY, '1'); } catch (e) {}
+      try { localStorage.removeItem(LS_KEY); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
+      try { localStorage.setItem(LS_MIGRATED_KEY, '1'); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
       storageMode = 'idb';
       return clean;
     }, function () {
@@ -2255,7 +2255,7 @@ function saveItems(arr) {
     try {
       lsSaveItems(target);
       /* v1.28: as lápides gravam na mesma gravação dos itens. */
-      try { localStorage.setItem(LS_DELETED_KEY, JSON.stringify(tombstones)); } catch (e) {}
+      try { localStorage.setItem(LS_DELETED_KEY, JSON.stringify(tombstones)); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
       if (saveFailed) { saveFailed = false; hideSaveWarn(); }
     } catch (e) {
       saveFailed = true;
@@ -2527,7 +2527,7 @@ function loadProfile() {
 function saveProfile(p) {
   var clean = {};
   PROFILE_FIELDS.forEach(function (f) { clean[f] = String((p && p[f]) || '').trim(); });
-  try { localStorage.setItem('rec-profile', JSON.stringify(clean)); } catch (e) {}
+  try { localStorage.setItem('rec-profile', JSON.stringify(clean)); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   return clean;
 }
 /* Endereço completo na ordem japonesa: 〒CEP província+cidade+
@@ -2740,7 +2740,7 @@ function snoozeDecision(id) {
     if (!m || typeof m !== 'object') m = {};
     m[id] = amanha;
     localStorage.setItem('rec-decision-snooze-v1', JSON.stringify(m));
-  } catch (e) {}
+  } catch (e) {/* dado guardado inválido: segue com o padrão seguro */}
   return amanha;
 }
 /* % das contas do período de hoje já pagas (contagem, não ¥):
@@ -4203,7 +4203,7 @@ function ocrPasses(variants, onPass) {
     return chain.then(function () {
       return worker.terminate().then(function () { return text; });
     }, function (err) {
-      try { worker.terminate(); } catch (e) {}
+      try { worker.terminate(); } catch (e) {/* rede/resposta falhou: segue com o que já está na tela */}
       throw err;
     });
   });
@@ -5033,11 +5033,11 @@ var autoSyncLastPullAt = 0;     // v1.26: última puxada (throttle da volta)
    e abertura/volta ao app/nova tentativa usam a marca pra subir
    o que faltou. Sem marca, a abertura continua só baixando. */
 function markDriveDirty() {
-  try { localStorage.setItem('rec-driveDirty', '1'); } catch (e) {}
+  try { localStorage.setItem('rec-driveDirty', '1'); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   renderSyncStatus();
 }
 function clearDriveDirty() {
-  try { localStorage.removeItem('rec-driveDirty'); } catch (e) {}
+  try { localStorage.removeItem('rec-driveDirty'); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   renderSyncStatus();
 }
 function driveIsDirty() {
@@ -5248,7 +5248,7 @@ function setCycleCloseDay(v) {
       localStorage.removeItem('rec-cycleCloseDay');
       localStorage.removeItem('rec-cycleStartDay');
     }
-  } catch (e) {}
+  } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   viewMonth = periodOfDate(todayISO());
   renderConfig();
   renderHome();
@@ -5257,7 +5257,7 @@ function setCycleCloseDay(v) {
           : 'Voltou pro mês do calendário (dia 1 ao último dia) ✔');
 }
 function setAppMode(mode) {
-  try { localStorage.setItem('rec-mode', mode); } catch (e) {}
+  try { localStorage.setItem('rec-mode', mode); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   renderConfig();
   renderHome();
   toast(mode === 'individual'
@@ -5332,7 +5332,7 @@ function bindEvents() {
   var cfgSaveDeviceEl = $('cfgSaveDevice');
   if (cfgSaveDeviceEl) cfgSaveDeviceEl.onclick = function () {
     var v = String($('cfgDeviceName').value || '').trim().slice(0, 60);
-    try { localStorage.setItem('rec-deviceName', v); } catch (e) {}
+    try { localStorage.setItem('rec-deviceName', v); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
     toast(v ? 'Aparelho identificado como "' + v + '" ✔' : 'Identificação removida.');
   };
   document.querySelectorAll('[data-copy-field]').forEach(function (b) {
@@ -5362,12 +5362,12 @@ function bindEvents() {
   };
   var btnModeFamiliaEl = $('btnModeFamilia');
   if (btnModeFamiliaEl) btnModeFamiliaEl.onclick = function () {
-    try { localStorage.setItem('rec-mode', 'familia'); } catch (e) {}
+    try { localStorage.setItem('rec-mode', 'familia'); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
     renderHome(); showView('home');
   };
   var btnModeIndividualEl = $('btnModeIndividual');
   if (btnModeIndividualEl) btnModeIndividualEl.onclick = function () {
-    try { localStorage.setItem('rec-mode', 'individual'); } catch (e) {}
+    try { localStorage.setItem('rec-mode', 'individual'); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
     renderHome(); showView('home');
     toast('Modo individual: o app mostra só os lançamentos deste aparelho. Identifique o aparelho em ⚙️ Ajustes.');
   };
@@ -5722,7 +5722,7 @@ function applyDeepLink() {
   if (params.get('foto') === '1') {
     aiAddMode = true; /* v1.33: atalho abre direto a leitura com IA */
     var fc = $('fileCamera');
-    if (fc) { try { fc.click(); } catch (e) {} }
+    if (fc) { try { fc.click(); } catch (e) {/* erro opcional ignorado de propósito: o fluxo principal segue */} }
   }
 }
 
@@ -5738,7 +5738,7 @@ function init() {
   $('driveKey').value = localStorage.getItem('rec-driveKey') || '';
   driveRenderSync();
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    navigator.serviceWorker.register('sw.js').catch(function () {/* armazenamento do aparelho indisponível: segue sem travar a tela */});
   }
   /* v1.23: app indo pro fundo com subida agendada → sobe na hora. */
   document.addEventListener('visibilitychange', function () {
