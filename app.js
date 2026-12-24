@@ -344,8 +344,28 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.1'; /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.2'; /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
+
+/* v1.35.2 (2026-12-25): correção única do ciclo 26->25 para
+   16->15. O holerite fecha dia 15 e paga dia 25; o ciclo certo
+   começa dia 16 e fecha dia 15. Quem tinha fechamento 25 salvo
+   neste aparelho passa uma única vez para início 16/fechamento
+   15 (flag rec-cycleFix1615). Depois disso a migração nunca
+   mais mexe: quem fecha dia 25 de verdade pode voltar nos
+   Ajustes e fica. Nenhum recibo/conta é tocado - só as duas
+   chaves do ciclo neste aparelho. Roda na abertura, antes de
+   qualquer leitura do ciclo pela tela. */
+(function migrateCycleFix1615() {
+  try {
+    if (localStorage.getItem('rec-cycleFix1615')) return;
+    if (localStorage.getItem('rec-cycleCloseDay') === '25') {
+      localStorage.setItem('rec-cycleCloseDay', '15');
+      localStorage.setItem('rec-cycleStartDay', '16');
+    }
+    localStorage.setItem('rec-cycleFix1615', '1');
+  } catch (e) { /* armazenamento indisponível: segue sem travar a abertura */ }
+})();
 var CATEGORIES = ['Supermercado', 'Konbini', 'Restaurante', 'Transporte', 'Moradia',
   'Contas da casa', 'Saúde', 'Farmácia', 'Compras', 'Lazer', 'Lavanderia', 'Outros'];
 var TYPES = { recibo: 'Recibo', conta: 'Conta', promocao: 'Promoção', transferencia: 'Transferência' };
