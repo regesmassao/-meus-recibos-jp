@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.3'; /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.4'; /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 
 /* v1.35.2 (2026-12-25): correção única do ciclo 26->25 para
@@ -3587,7 +3587,97 @@ function aiReadingToFormData(leitura, it) {
    unauthorized, leitura_falhou…), 'resposta_invalida' quando a
    resposta não é uma leitura válida, ou 'rede' quando nem a
    resposta chegou. Quem chama decide o que fazer com a falha. */
+
+/* v1.35.4 — aviso claro antes da primeira leitura por IA.
+   A foto sai do aparelho para a ponte configurada e dela para o
+   Google Gemini. O app não sabe se a ponte usa camada gratuita ou
+   paga; por isso o aviso explica os dois casos sem prometer o que
+   não foi provado. A escolha fica só neste aparelho. */
+var AI_NOTICE_VERSION = 1;
+var AI_NOTICE_KEY = 'rec-ai-notice-v1';
+function aiNoticeAccepted() {
+  try {
+    var raw = localStorage.getItem(AI_NOTICE_KEY);
+    if (!raw) return false;
+    var v = JSON.parse(raw);
+    return !!(v && v.version === AI_NOTICE_VERSION && v.choice === 'accepted');
+  } catch (e) { return false; }
+}
+function aiNoticeSave(choice) {
+  try {
+    localStorage.setItem(AI_NOTICE_KEY, JSON.stringify({
+      version: AI_NOTICE_VERSION, choice: choice, at: new Date().toISOString()
+    }));
+  } catch (e) {}
+}
+function showAiNotice(force) {
+  if (!force && aiNoticeAccepted()) return Promise.resolve(true);
+  return new Promise(function (resolve) {
+    var old = document.getElementById('aiNoticeOverlay');
+    if (old) old.remove();
+    var overlay = document.createElement('div');
+    overlay.id = 'aiNoticeOverlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'aiNoticeTitle');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(9,24,53,.72);display:flex;align-items:flex-end;justify-content:center;padding:16px;box-sizing:border-box';
+    overlay.innerHTML =
+      '<div style="background:#fffaf0;color:#111827;max-width:620px;width:100%;max-height:92vh;overflow:auto;border-radius:22px;padding:22px;box-sizing:border-box;box-shadow:0 18px 50px rgba(0,0,0,.35)">' +
+      '<h2 id="aiNoticeTitle" style="margin:0 0 12px;font-size:24px;line-height:1.2">Antes de ler com IA</h2>' +
+      '<p style="font-size:17px;line-height:1.5;margin:0 0 12px">A foto <strong>sai deste aparelho</strong>: ela vai para a ponte que você configurou e, dela, para o <strong>Google Gemini</strong>, que lê os valores e devolve para você conferir.</p>' +
+      '<ul style="font-size:16px;line-height:1.55;margin:0 0 12px;padding-left:22px">' +
+      '<li><strong>Nada salva sozinho.</strong> Você confere e corrige antes de tocar em Salvar.</li>' +
+      '<li>Não envie documento sensível desnecessário. Fotografe só o recibo ou a conta.</li>' +
+      '<li>Este app não sabe se a sua ponte está na camada gratuita ou paga do Google.</li>' +
+      '<li><strong>Se for gratuita:</strong> o Google diz que pode usar o conteúdo e a resposta para melhorar seus produtos e tecnologias, e revisores humanos podem ler o material depois de desligado da conta, da chave e do projeto. O Google orienta não enviar informação sensível, confidencial ou pessoal nessa camada.</li>' +
+      '<li><strong>Se for paga:</strong> o Google diz que não usa a foto nem a resposta para melhorar seus produtos, mas guarda registros por tempo limitado para segurança e obrigações legais, podendo armazenar em outro país.</li>' +
+      '<li>Se você salvar o item, a foto fica no app e pode ir no backup da ponte, como os outros dados.</li>' +
+      '</ul>' +
+      '<p style="font-size:16px;line-height:1.5;margin:0 0 16px">Você pode cancelar e lançar na mão, sem foto ou com a foto guardada para preencher depois.</p>' +
+      '<div style="display:grid;gap:10px">' +
+      '<button id="aiNoticeContinue" type="button" style="min-height:56px;border:0;border-radius:14px;background:#091835;color:#fff;font-size:18px;font-weight:700;padding:14px">Entendi, continuar</button>' +
+      '<button id="aiNoticeCancel" type="button" style="min-height:56px;border:2px solid #091835;border-radius:14px;background:#fff;color:#091835;font-size:18px;font-weight:700;padding:14px">Agora não</button>' +
+      '</div></div>';
+    document.body.appendChild(overlay);
+    var done = function (ok) {
+      aiNoticeSave(ok ? 'accepted' : 'declined');
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+      resolve(ok);
+    };
+    var onKey = function (e) { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', onKey);
+    overlay.querySelector('#aiNoticeContinue').onclick = function () { done(true); };
+    overlay.querySelector('#aiNoticeCancel').onclick = function () { done(false); };
+    overlay.querySelector('#aiNoticeContinue').focus();
+  });
+}
+function ensureAiNotice() {
+  return showAiNotice(false).then(function (ok) {
+    if (ok) return true;
+    var err = new Error('ai-notice-declined');
+    err.code = 'consent_declined';
+    throw err;
+  });
+}
+function installAiNoticeLinks() {
+  [['btnReadAINew', 'aiNoticeLinkNew'], ['btnReadAI', 'aiNoticeLinkDetail']].forEach(function (pair) {
+    var btn = $(pair[0]);
+    if (!btn || document.getElementById(pair[1]) || !btn.parentNode) return;
+    var link = document.createElement('button');
+    link.id = pair[1];
+    link.type = 'button';
+    link.className = 'big';
+    link.textContent = 'Privacidade da leitura por IA';
+    link.onclick = function () { showAiNotice(true); };
+    btn.parentNode.insertBefore(link, btn.nextSibling);
+  });
+}
+
 function callAiRead(photo) {
+  return ensureAiNotice().then(function () { return callAiReadAfterNotice(photo); });
+}
+function callAiReadAfterNotice(photo) {
   var b64 = photo;
   var virgula = b64.indexOf(',');
   if (virgula > 0) b64 = b64.slice(virgula + 1);
@@ -3641,7 +3731,8 @@ function aiReadCurrentPhoto() {
       fallback('A leitura por IA ainda não foi ativada na ponte.');
     } else if (code === 'unauthorized') {
       fallback('❌ A ponte recusou a chave (confira em Backup → Nuvem).');
-    } else if (code === 'rede') {
+    } else if (code === 'consent_declined') fallback('Leitura por IA cancelada.');
+    else if (code === 'rede') {
       fallback('Sem conexão com a ponte.');
     } else {
       fallback('A leitura por IA não respondeu.');
@@ -3702,6 +3793,7 @@ function aiReadPendingPhoto() {
     var code = err && err.code;
     if (code === 'sem_chave' || code === 'ai_nao_configurada') fail('A leitura por IA ainda não foi ativada na ponte.');
     else if (code === 'unauthorized') fail('❌ A ponte recusou a chave (confira em Backup → Nuvem).');
+    else if (code === 'consent_declined') fail('Leitura por IA cancelada — os dados continuam como estão.');
     else if (code === 'rede') fail('Sem conexão com a ponte — os dados continuam como estão.');
     else fail('A leitura por IA não respondeu — os dados continuam como estão.');
   });
@@ -4487,7 +4579,8 @@ function runAiAdd(photo, file) {
     var code = err && err.code;
     if (code === 'sem_chave' || code === 'ai_nao_configurada') fallbackOcr('A leitura por IA ainda não foi ativada na ponte.');
     else if (code === 'unauthorized') fallbackOcr('❌ A ponte recusou a chave (confira em Backup → Nuvem).');
-    else if (code === 'rede') fallbackOcr('Sem conexão com a ponte — lendo no aparelho.');
+    else if (code === 'consent_declined') fallbackOcr('Leitura por IA cancelada.');
+    else if (code === 'rede') fallbackOcr('Sem conexão com a ponte.');
     else fallbackOcr('A leitura por IA não respondeu.');
   });
 }
@@ -5674,6 +5767,7 @@ function bindEvents() {
   /* v1.19 (mesma guarda). */
   var btnReadAINewEl = $('btnReadAINew');
   if (btnReadAINewEl) btnReadAINewEl.onclick = function () { aiReadPendingPhoto(); };
+  installAiNoticeLinks();
 
   $('btnExport').onclick = exportBackup;
   $('btnExportXlsx').onclick = exportExcel;
@@ -5819,7 +5913,7 @@ if (typeof module !== 'undefined' && module.exports) {
     fmtYen: fmtYen, fmtDateBR: fmtDateBR, mergeImport: mergeImport,
     sanitizeItem: sanitizeItem, transferRoute: transferRoute, CATEGORIES: CATEGORIES,
     buildBackupPayload: buildBackupPayload, excelSheets: excelSheets, buildXlsx: buildXlsx, moneyClass: moneyClass,
-    APP_VERSION: APP_VERSION, renderVersionFooter: renderVersionFooter,
+    APP_VERSION: APP_VERSION, renderVersionFooter: renderVersionFooter, aiNoticeAccepted: aiNoticeAccepted, showAiNotice: showAiNotice,
     hasTotalsMarkers: hasTotalsMarkers,
     aiReadingToFormData: aiReadingToFormData, callAiRead: callAiRead,
     extractReceiptTime: extractReceiptTime,
