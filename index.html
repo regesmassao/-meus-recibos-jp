@@ -75,6 +75,12 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
       <button id="monthNext" type="button" aria-label="Próximo mês">▶</button>
     </div>
 
+    <div class="card hidden" id="cycleWarn">
+      <h2>🗓️ Seu mês ainda está pelo calendário</h2>
+      <p class="muted">Cada pessoa começa e fecha o mês num dia diferente — quem é autônomo também. Escolha o dia de início e o dia de fechamento do seu mês. Depois disso, Início, Custos, Histórico e Excel somam pelo seu ciclo, não do dia 1 ao último dia.</p>
+      <button id="btnCycleWarn" class="primary big" type="button">Escolher início e fechamento</button>
+    </div>
+
     <div class="card total-card">
       <div class="total-label" id="monthTotalLabel">Total do mês</div>
       <div id="monthTotal" class="total-value">¥0</div>
