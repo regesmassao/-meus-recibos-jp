@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.4'; /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.5'; /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 
 /* v1.35.2 (2026-12-25): correção única do ciclo 26->25 para
@@ -2889,6 +2889,8 @@ function renderHome() {
   var vis = visibleItems(); /* v1.28: filtro do modo (família × individual) */
   setPeriodLabel($('monthLabel'), viewMonth.y, viewMonth.m);
   var comCiclo = !!cycleCloseDay();
+  var cycleWarnEl = $('cycleWarn');
+  if (cycleWarnEl) cycleWarnEl.classList.toggle('hidden', comCiclo);
   var mtlEl = $('monthTotalLabel');
   if (mtlEl) mtlEl.textContent = comCiclo ? 'Total do período' : 'Total do mês';
   var hbDistLbl = $('hbDistLabel');
@@ -5413,6 +5415,8 @@ function bindEvents() {
      novos — o resto do app segue funcionando). */
   var btnConfigEl = $('btnConfig');
   if (btnConfigEl) btnConfigEl.onclick = function () { renderConfig(); showView('config'); };
+  var btnCycleWarnEl = $('btnCycleWarn');
+  if (btnCycleWarnEl) btnCycleWarnEl.onclick = function () { renderConfig(); showView('config'); };
   var cfgModeF = $('cfgModeFamilia');
   if (cfgModeF) cfgModeF.onclick = function () { setAppMode('familia'); };
   var cfgModeI = $('cfgModeIndividual');
