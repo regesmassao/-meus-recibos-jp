@@ -4893,6 +4893,13 @@ function importBackup(file) {
   reader.onload = function () {
     try {
       var parsed = JSON.parse(String(reader.result));
+      if (parsed && parsed.app === 'meu-salario-japao' && typeof importarBackupSalario === 'function') {
+        var salRes = importarBackupSalario(parsed);
+        toast(salRes.ok
+          ? 'Renda importada do Salário: ' + fmtYen(salRes.renda.valor) + (salRes.renda.ehEstimativa ? ' (ESTIMATIVA).' : '.')
+          : salRes.motivo);
+        return;
+      }
       var incoming = Array.isArray(parsed) ? parsed : parsed.items;
       if (!Array.isArray(incoming)) throw new Error('formato');
       /* v1.28: as lápides LOCAIS filtram a importação (backup

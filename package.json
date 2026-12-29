@@ -1,0 +1,16 @@
+{
+  "name": "meus-recibos-jp",
+  "private": true,
+  "version": "1.35.5",
+  "description": "Meus Recibos JP — PWA de recibos, contas e promoções no Japão.",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check app.js && node --check futuro.js && node --check gate.js && node --check sw.js",
+    "lint": "node --check server.js && node --check app.js && node --check futuro.js && node --check gate.js && node --check sw.js",
+    "test": "node --test test/untangle-minimo.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
