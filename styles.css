@@ -459,3 +459,6 @@ body.salro-valores-ocultos .salro-footer img{filter:none}
   .decision-progress>div{transition:none}
   .decision-progress>div.sobe{animation:none}
 }
+
+.salary-equation{display:grid;grid-template-columns:1fr;gap:6px;margin:10px 0;font-weight:650;font-variant-numeric:tabular-nums}.salary-equation .salary-line{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:5px 0}.salary-equation .salary-result{font-size:18px}.salary-equation .salary-estimate{color:#9a5700;font-weight:800}.salary-profiles{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.salary-profiles label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:var(--r-pill);padding:6px 10px;color:var(--ink)}.salary-profiles input{width:auto}.salary-controls{display:flex;gap:8px;align-items:center}.salary-controls select{max-width:180px}
+@media(prefers-reduced-motion:reduce){.salary-card *{scroll-behavior:auto;transition:none!important;animation:none!important}}

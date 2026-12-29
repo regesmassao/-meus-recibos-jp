@@ -100,6 +100,12 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
          bloco aparece logo abaixo da grade (tocar de novo
          fecha). O cabeçalho (Total do mês) e Contas a vencer
          continuam grandes e visíveis, fora da grade. -->
+    <div class="card salary-card" id="salaryPanel">
+      <h2>💴 Renda e saldo do período</h2>
+      <div id="salaryProfileControls"></div><div id="salaryEquation" class="salary-equation"></div>
+      <p id="salaryMeta" class="muted"></p><p id="salaryMatchRule" class="muted">Correspondência por YYYY-MM (mês de fechamento). Os ciclos do salário e do Recibos podem ter intervalos diferentes; confira as datas exibidas.</p>
+      <p id="salaryStatus" class="muted">Nenhum resumo salarial importado.</p>
+    </div>
     <div class="card due-card">
       <h2 id="dueTitle">Contas a vencer</h2>
       <div id="dueSquares" class="due-squares" aria-label="Quadradinhos dos vencimentos"></div>
@@ -493,6 +499,12 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
     </div>
 
     <div class="card">
+      <h2>💴 Ponte salarial (somente leitura)</h2><p class="muted">URL e chave ficam só neste aparelho e nunca entram no backup de recibos. A leitura usa GET; nenhuma gravação é enviada à ponte.</p>
+      <div class="field"><label for="salaryBridgeUrl">URL da ponte de Salário</label><input id="salaryBridgeUrl" type="url" autocomplete="off"></div>
+      <div class="field"><label for="salaryBridgeKey">Chave da ponte de Salário</label><input id="salaryBridgeKey" type="password" autocomplete="new-password"></div>
+      <div class="stack"><button id="salarySaveBridge" class="big" type="button">Salvar configurações</button><button id="salaryPull" class="primary big" type="button">⬇️ Atualizar resumo agora</button></div><p id="salaryConfigStatus" class="muted"></p>
+    </div>
+    <div class="card">
       <h2>Minha ficha</h2>
       <p class="muted">Seus dados pra consultar e copiar com um toque na hora de preencher qualquer formulário. Toque em "Copiar" ao lado de um campo, ou copie o endereço completo montado. Fica salva só neste aparelho.</p>
       <div class="field">
@@ -709,6 +721,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="salary-bridge.js"></script>
 <script src="app.js"></script>
 <script src="futuro.js"></script>
 <!-- salro-olho-valores:inicio -->

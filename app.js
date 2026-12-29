@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.5'; /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.6'; /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 
 /* v1.35.2 (2026-12-25): correção única do ciclo 26->25 para
@@ -2883,6 +2883,28 @@ function setPeriodLabel(el, y, m) {
     '<span class="period-range">' + esc(periodRangeLabel(y, m)) + '</span>';
 }
 
+/* Dados de salário: somente chaves próprias rec-salary-*; nunca fazem parte do payload de backup. */
+function salaryRows() { try { var a=JSON.parse(localStorage.getItem('rec-salary-summary')||'[]'); return Array.isArray(a)?a.map(SalaryBridge.normalizeEmployee).filter(Boolean):[]; } catch(e) { return []; } }
+function salaryChoice() { try { var s=JSON.parse(localStorage.getItem('rec-salary-choice')||'null'); return {mode:s&&s.mode==='couple'?'couple':'individual',ids:s&&Array.isArray(s.ids)?s.ids.filter(SalaryBridge.validId):[]}; } catch(e) { return {mode:'individual',ids:[]}; } }
+function renderSalary(key, gastos, despesas) {
+  var rows=salaryRows().filter(function(r){return r.periodKey===key;}), sel=salaryChoice(), ctl=$('salaryProfileControls'), out=$('salaryEquation'), meta=$('salaryMeta'), status=$('salaryStatus');
+  var all=salaryRows(), ids=Array.from(new Set(all.map(function(r){return r.employeeId;})));
+  sel.ids=sel.ids.filter(function(id){return ids.includes(id);});
+  if(!sel.ids.length&&ids.length){sel.ids=[ids[0]];localStorage.setItem('rec-salary-choice',JSON.stringify(sel));}
+  if(sel.mode==='individual'&&sel.ids.length>1){sel.ids=sel.ids.slice(0,1);localStorage.setItem('rec-salary-choice',JSON.stringify(sel));}
+  if (ctl) ctl.innerHTML='<div class="seg"><button type="button" data-salary-mode="individual" class="'+(sel.mode==='individual'?'on':'')+'">Individual</button><button type="button" data-salary-mode="couple" class="'+(sel.mode==='couple'?'on':'')+'">Casal</button></div><div class="salary-profiles">'+ids.map(function(id){var r=all.find(function(x){return x.employeeId===id});return '<label><input type="checkbox" data-salary-id="'+esc(id)+'" '+(sel.ids.includes(id)?'checked':'')+'>'+esc(r.name||id)+'</label>';}).join('')+'</div>';
+  var chosen=rows.filter(function(r){return sel.ids.includes(r.employeeId);}); if(sel.mode==='individual') chosen=chosen.slice(0,1);
+  if (chosen.length) { var income=chosen.reduce(function(a,r){return a+r.net;},0), gross=chosen.reduce(function(a,r){return a+r.gross;},0), deductions=chosen.reduce(function(a,r){return a+r.deductions;},0), balance=income-gastos-despesas; out.innerHTML='<div class="salary-line"><span>Bruto</span><span>'+fmtYen(gross)+'</span></div><div class="salary-line"><span>Deduções</span><span>− '+fmtYen(deductions)+'</span></div><div class="salary-line salary-result"><span>Líquido</span><span>'+fmtYen(income)+'</span></div><div class="salary-line"><span>Recibos</span><span>− '+fmtYen(gastos)+'</span></div><div class="salary-line"><span>Contas</span><span>− '+fmtYen(despesas)+'</span></div><div class="salary-line salary-result"><span>Saldo restante</span><span>'+fmtYen(balance)+'</span></div>'+ (chosen.some(r=>r.status==='estimate')?'<div class="salary-estimate">ESTIMATIVA</div>':'');
+    meta.textContent='Período de fechamento '+key+' · '+chosen.map(r=>(r.startDate||'—')+' a '+(r.endDate||'—')).join(' | ');
+    status.textContent=chosen.some(r=>r.status==='estimate')?'Inclui valor de ESTIMATIVA.': 'Resumo importado de contracheque (payslip).';
+  } else { out.textContent=''; meta.textContent=''; status.textContent=all.length?'Sem salário selecionado para '+key+'.':'Sem salários importados. Configure a ponte em Ajustes e atualize.'; }
+  if(ctl) { ctl.querySelectorAll('[data-salary-mode]').forEach(function(b){b.onclick=function(){var s=salaryChoice();s.mode=b.getAttribute('data-salary-mode');localStorage.setItem('rec-salary-choice',JSON.stringify(s));renderHome();};}); ctl.querySelectorAll('[data-salary-id]').forEach(function(c){c.onchange=function(){var s=salaryChoice();if(c.checked){if(s.mode==='individual')s.ids=[c.getAttribute('data-salary-id')];else if(!s.ids.includes(c.getAttribute('data-salary-id')))s.ids.push(c.getAttribute('data-salary-id'));}else s.ids=s.ids.filter(function(x){return x!==c.getAttribute('data-salary-id');});if(s.mode==='individual'&&!s.ids.length)s.ids=[c.getAttribute('data-salary-id')];localStorage.setItem('rec-salary-choice',JSON.stringify(s));renderHome();};}); }
+}
+function salaryConfigured(){return !!(localStorage.getItem('rec-salary-url')&&localStorage.getItem('rec-salary-key'));}
+var salaryPullPromise=null;
+async function pullSalary(manual){var st=$('salaryConfigStatus'); if(st)st.textContent='Lendo resumo salarial…'; if(!salaryConfigured()){if(st)st.textContent='Informe URL e chave em Ajustes.';return;} if(salaryPullPromise)return salaryPullPromise; salaryPullPromise=(async function(){try {var u=new URL(localStorage.getItem('rec-salary-url'));u.searchParams.set('key',localStorage.getItem('rec-salary-key'));u.searchParams.set('action','read');var res=await fetch(u.toString(),{method:'GET',cache:'no-store'});if(!res.ok)throw Error('bridge read failed');var data=await res.json(), normalized=SalaryBridge.normalizePayload(data), merged=SalaryBridge.upsert(salaryRows(),normalized);localStorage.setItem('rec-salary-summary',JSON.stringify(merged));localStorage.setItem('rec-salaryLastPull',String(Date.now()));if(st)st.textContent='Resumo atualizado somente neste aparelho ('+normalized.length+' registros).';var ss=$('salaryStatus');if(ss)ss.textContent='Resumo salarial recebido.';renderHome();}catch(e){if(st)st.textContent='Não foi possível atualizar o resumo salarial. Confira a URL, a chave e a conexão.';}finally{salaryPullPromise=null;}})();return salaryPullPromise;}
+function salaryAutoPull(){var last=Number(localStorage.getItem('rec-salaryLastPull')||0);if(salaryConfigured()&&Date.now()-last>60000)pullSalary(false);}
+
 /* ============ Início (painel) ============ */
 function renderHome() {
   var key = monthKey(viewMonth.y, viewMonth.m);
@@ -2921,6 +2943,7 @@ function renderHome() {
   var despesas = monthBills.reduce(function (s, it) { return s + it.amount; }, 0);
   var total = gastos + despesas;
 
+  renderSalary(key, gastos, despesas);
   /* --- KPIs do mês --- */
   /* v1.24: cor do dinheiro — o total do mês é dinheiro SAINDO
      (gastos + despesas), então ele e o desdobramento ganham o
@@ -3610,7 +3633,7 @@ function aiNoticeSave(choice) {
     localStorage.setItem(AI_NOTICE_KEY, JSON.stringify({
       version: AI_NOTICE_VERSION, choice: choice, at: new Date().toISOString()
     }));
-  } catch (e) {}
+  } catch (e) {/* preferência de aviso indisponível: segue sem persistir a escolha */}
 }
 function showAiNotice(force) {
   if (!force && aiNoticeAccepted()) return Promise.resolve(true);
@@ -5317,6 +5340,7 @@ function renderConfig() {
   var cs = $('cfgCycleStartDay');
   if (cs) cs.value = cycleStartDay() || '';
   renderCycleExample();
+  var su=$("salaryBridgeUrl"), sk=$("salaryBridgeKey"); if(su)su.value=localStorage.getItem("rec-salary-url")||""; if(sk)sk.value=localStorage.getItem("rec-salary-key")||"";
   var p = loadProfile();
   Object.keys(PROFILE_INPUTS).forEach(function (f) {
     var el = $(PROFILE_INPUTS[f]);
@@ -5446,6 +5470,8 @@ function bindEvents() {
   };
   var cfgClearCycleEl = $('cfgClearCycle');
   if (cfgClearCycleEl) cfgClearCycleEl.onclick = function () { setCycleCloseDay(null); };
+  var ssb=$('salarySaveBridge'); if(ssb)ssb.onclick=function(){try{var u=String($('salaryBridgeUrl').value||'').trim();if(u)new URL(u);localStorage.setItem('rec-salary-url',u);localStorage.setItem('rec-salary-key',String($('salaryBridgeKey').value||'').trim());$('salaryConfigStatus').textContent='Configurações salvas neste aparelho.';}catch(e){$('salaryConfigStatus').textContent='URL inválida; configurações não salvas.';}};
+  var sp=$('salaryPull'); if(sp)sp.onclick=function(){pullSalary(true);};
   var cfgSaveDeviceEl = $('cfgSaveDevice');
   if (cfgSaveDeviceEl) cfgSaveDeviceEl.onclick = function () {
     var v = String($('cfgDeviceName').value || '').trim().slice(0, 60);
@@ -5890,6 +5916,9 @@ function init() {
        existe, continua vindo primeiro). */
     if (!askFirstRun) applyDeepLink();
     autoSyncOnOpen();
+    if (salaryConfigured()) pullSalary(false);
+    document.addEventListener('visibilitychange', function(){if(!document.hidden)salaryAutoPull();});
+    window.addEventListener('focus', salaryAutoPull);
     return items;
   });
 }
@@ -5916,6 +5945,7 @@ if (typeof module !== 'undefined' && module.exports) {
     findAllDates: findAllDates,
     fmtYen: fmtYen, fmtDateBR: fmtDateBR, mergeImport: mergeImport,
     sanitizeItem: sanitizeItem, transferRoute: transferRoute, CATEGORIES: CATEGORIES,
+    salaryNormalizeEmployee: function(e){return SalaryBridge.normalizeEmployee(e);}, salaryNormalizePayload:function(p){return SalaryBridge.normalizePayload(p);}, salaryUpsert:function(a,b){return SalaryBridge.upsert(a,b);},
     buildBackupPayload: buildBackupPayload, excelSheets: excelSheets, buildXlsx: buildXlsx, moneyClass: moneyClass,
     APP_VERSION: APP_VERSION, renderVersionFooter: renderVersionFooter, aiNoticeAccepted: aiNoticeAccepted, showAiNotice: showAiNotice,
     hasTotalsMarkers: hasTotalsMarkers,

@@ -3,11 +3,12 @@
    ponte/API, resposta financeira ou URL com chave/token. Cache
    antigo é apagado na ativação; dados do usuário (localStorage)
    não são tocados. */
-const CACHE = "recibos-jp-v1-35-5";
+const CACHE = "recibos-jp-v1-35-6";
 const SHELL = [
   "./",
   "./index.html",
   "./app.js",
+  "./salary-bridge.js",
   "./gate.js",
   "./styles.css",
   "./manifest.webmanifest",
@@ -49,7 +50,7 @@ self.addEventListener("fetch", (event) => {
       .then((res) => {
         if (res.ok && res.type === "basic") {
           const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => { /* cache best-effort; uma falha de cache não deve interromper a resposta online */ });
         }
         return res;
       })
