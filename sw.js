@@ -3,7 +3,7 @@
    ponte/API, resposta financeira ou URL com chave/token. Cache
    antigo é apagado na ativação; dados do usuário (localStorage)
    não são tocados. */
-const CACHE = "recibos-jp-v1-35-6";
+const CACHE = "recibos-jp-v1-35-7";
 const SHELL = [
   "./",
   "./index.html",
