@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.5'; /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.6'; /* ponte Salário→Recibos publicada 2026-12-30 */ /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 
 /* v1.35.2 (2026-12-25): correção única do ciclo 26->25 para
@@ -3610,7 +3610,7 @@ function aiNoticeSave(choice) {
     localStorage.setItem(AI_NOTICE_KEY, JSON.stringify({
       version: AI_NOTICE_VERSION, choice: choice, at: new Date().toISOString()
     }));
-  } catch (e) {}
+  } catch (e) { /* sem armazenamento: aviso reaparece na próxima leitura, nada é enviado */ }
 }
 function showAiNotice(force) {
   if (!force && aiNoticeAccepted()) return Promise.resolve(true);
@@ -4893,6 +4893,13 @@ function importBackup(file) {
   reader.onload = function () {
     try {
       var parsed = JSON.parse(String(reader.result));
+      if (parsed && parsed.app === 'meu-salario-japao' && typeof importarBackupSalario === 'function') {
+        var salRes = importarBackupSalario(parsed);
+        toast(salRes.ok
+          ? 'Renda importada do Salário: ' + fmtYen(salRes.renda.valor) + (salRes.renda.ehEstimativa ? ' (ESTIMATIVA).' : '.')
+          : salRes.motivo);
+        return;
+      }
       var incoming = Array.isArray(parsed) ? parsed : parsed.items;
       if (!Array.isArray(incoming)) throw new Error('formato');
       /* v1.28: as lápides LOCAIS filtram a importação (backup

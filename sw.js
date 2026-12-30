@@ -3,7 +3,7 @@
    ponte/API, resposta financeira ou URL com chave/token. Cache
    antigo é apagado na ativação; dados do usuário (localStorage)
    não são tocados. */
-const CACHE = "recibos-jp-v1-35-5";
+const CACHE = "recibos-jp-v1-35-6";
 const SHELL = [
   "./",
   "./index.html",
@@ -49,7 +49,7 @@ self.addEventListener("fetch", (event) => {
       .then((res) => {
         if (res.ok && res.type === "basic") {
           const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => { /* cache cheio/indisponível: segue pela rede, dados intactos */ });
         }
         return res;
       })

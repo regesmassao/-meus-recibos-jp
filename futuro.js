@@ -132,10 +132,26 @@ function sanitizeFuturo(raw) {
   out.parcelas = (Array.isArray(raw.parcelas) ? raw.parcelas : []).map(sanitizeParcela).filter(Boolean);
   out.vencimentos = (Array.isArray(raw.vencimentos) ? raw.vencimentos : []).map(sanitizeVencimento).filter(Boolean);
   if (raw.renda && futNum(raw.renda.valor) > 0) {
+    var pessoas = Array.isArray(raw.renda.pessoas)
+      ? raw.renda.pessoas.slice(0, 10).map(function (p) {
+        if (!p || typeof p !== 'object' || futNum(p.valor) <= 0) return null;
+        return {
+          id: String(p.id || '').slice(0, 60),
+          name: String(p.name || 'Pessoa').slice(0, 60),
+          valor: futNum(p.valor),
+          competencia: futCompValida(p.competencia) ? p.competencia : null,
+          ehEstimativa: !!p.ehEstimativa
+        };
+      }).filter(Boolean)
+      : [];
     out.renda = {
       valor: futNum(raw.renda.valor),
       competencia: futCompValida(raw.renda.competencia) ? raw.renda.competencia : null,
       fonte: raw.renda.fonte === 'salario' ? 'salario' : 'manual-temporaria',
+      origem: raw.renda.origem === 'localStorage' || raw.renda.origem === 'backup-salario'
+        ? raw.renda.origem : 'manual',
+      ehEstimativa: !!raw.renda.ehEstimativa,
+      pessoas: pessoas,
       lidaEm: raw.renda.lidaEm || null
     };
   }
@@ -315,18 +331,149 @@ function futComprometido(estado, comp) {
   });
   return { total: rec + par, recorrentes: rec, parcelas: par, temEstimativa: temEstimativa };
 }
-/* D — renda: a fonte oficial é o Salário. Gancho pronto pra ponte:
-   quando a leitura do backup do Salário existir, ela preenche
-   futuro.renda com fonte 'salario' e vence a manual. Até lá, a
-   entrada manual TEMPORÁRIA (pedida no adiantamento 2026-12-18)
-   fica rotulada como temporária na tela — ver relatório: a spec
-   §3 proíbe digitar renda no Recibos; remover na publicação se a
-   ponte do Salário já estiver pronta. */
-function lerRendaDoSalario() {
-  if (futuro.renda && futuro.renda.fonte === 'salario') return futuro.renda;
-  return null; /* ponte Salário→Recibos ainda não existe */
+/* D — renda: a fonte oficial é o Salário (meu-salario-japao).
+   Leitura SOMENTE LEITURA no mesmo formato do app Salário:
+   - msj-employees (lista {id, name, color})
+   - msj-v4-3-months-AAAA-MM (principal) / msj-func-<id>-months-AAAA-MM
+   Funciona em dois caminhos reais:
+   1) mesma origem: lê direto do localStorage (nunca escreve em msj-*);
+   2) backup JSON do Salário: importa para futuro.renda (origem 'backup-salario').
+   A renda manual temporária só entra se não houver leitura do Salário. */
+var SALARIO_APP_ID = 'meu-salario-japao';
+function salarioDisplayNet(snap) {
+  if (!snap || typeof snap !== 'object') return null;
+  var hasPayslip = snap.source === 'payslip' && snap.net != null && isFinite(Number(snap.net));
+  var net = snap.net != null && isFinite(Number(snap.net)) ? Number(snap.net) : null;
+  var estNet = snap.estNet != null && isFinite(Number(snap.estNet)) ? Number(snap.estNet) : null;
+  var displayNet = net;
+  var ehEstimativa = false;
+  if (displayNet == null && estNet != null) {
+    displayNet = estNet;
+    ehEstimativa = true;
+  }
+  if (displayNet == null) return null;
+  var be = snap.bonusEntry;
+  var bonusEntryNet = (be && Number(be.net) > 0) ? Number(be.net) : 0;
+  var slipHasBonus = !!(snap.raiox && Array.isArray(snap.raiox.earnings) &&
+    snap.raiox.earnings.some(function (l) { return l && l.term === 'bonusPay' && Number(l.amount) > 0; }));
+  if (bonusEntryNet > 0 && !slipHasBonus) displayNet += bonusEntryNet;
+  var valor = futNum(displayNet);
+  if (!valor) return null;
+  return { valor: valor, ehEstimativa: ehEstimativa, hasPayslip: hasPayslip };
 }
-function futRendaAtual() { return lerRendaDoSalario() || futuro.renda || null; }
+function salarioMonthPrefix(empId) {
+  return empId === 'principal' ? 'msj-v4-3-months-' : 'msj-func-' + empId + '-months-';
+}
+function salarioLerDeMapa(kv, compAlvo, opts) {
+  if (!kv || typeof kv !== 'object') return null;
+  var options = opts || {};
+  var emps = [{ id: 'principal', name: 'Principal' }];
+  try {
+    var parsedEmps = JSON.parse(kv['msj-employees'] || 'null');
+    if (Array.isArray(parsedEmps) && parsedEmps.length) {
+      var validos = parsedEmps.filter(function (e) { return e && e.id && e.name; });
+      if (validos.length) emps = validos;
+    }
+  } catch (e) {/* lista de funcionários inválida: usa o funcionário principal */}
+  var modo = typeof appMode === 'function' ? appMode() : 'familia';
+  if (modo === 'individual') {
+    var filtroId = kv['msj-deviceOwner'] || kv['msj-activeEmployee'] || '';
+    var dono = emps.filter(function (e) { return e.id === filtroId; });
+    if (dono.length) emps = dono;
+  }
+  var keys = Object.keys(kv);
+  var pessoas = [];
+  var total = 0;
+  var temEstimativa = false;
+  var compUsada = null;
+  var alvo = futCompValida(compAlvo) ? compAlvo : null;
+  emps.forEach(function (emp) {
+    var prefix = salarioMonthPrefix(emp.id);
+    var comps = keys.filter(function (k) {
+      return k.indexOf(prefix) === 0 && futCompValida(k.slice(prefix.length));
+    }).map(function (k) { return k.slice(prefix.length); }).sort();
+    if (!comps.length) return;
+    var escolhida = null;
+    if (alvo && comps.indexOf(alvo) >= 0) {
+      escolhida = alvo;
+    } else if (alvo) {
+      var anteriores = comps.filter(function (c) { return c <= alvo; });
+      escolhida = anteriores.length ? anteriores[anteriores.length - 1] : comps[comps.length - 1];
+    } else {
+      escolhida = comps[comps.length - 1];
+    }
+    var snap = null;
+    try { snap = JSON.parse(kv[prefix + escolhida] || 'null'); } catch (e) { return; }
+    var d = salarioDisplayNet(snap);
+    if (!d) return;
+    total += d.valor;
+    if (d.ehEstimativa) temEstimativa = true;
+    if (!compUsada || escolhida > compUsada) compUsada = escolhida;
+    pessoas.push({
+      id: String(emp.id),
+      name: String(emp.name),
+      valor: d.valor,
+      competencia: escolhida,
+      ehEstimativa: d.ehEstimativa
+    });
+  });
+  if (!total || !pessoas.length) return null;
+  return {
+    valor: futNum(total),
+    competencia: compUsada,
+    fonte: 'salario',
+    origem: options.origem === 'localStorage' ? 'localStorage' : 'backup-salario',
+    ehEstimativa: temEstimativa,
+    pessoas: pessoas,
+    lidaEm: options.lidaEm || new Date().toISOString()
+  };
+}
+function salarioColetarLocalStorage() {
+  if (typeof localStorage === 'undefined') return null;
+  var kv = {};
+  var achou = false;
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('msj-') === 0) {
+        kv[k] = localStorage.getItem(k);
+        if (k.indexOf('-months-') >= 0) achou = true;
+      }
+    }
+  } catch (e) {
+    /* armazenamento do aparelho indisponível: segue sem ler o Salário */
+    return null;
+  }
+  return achou ? kv : null;
+}
+function lerRendaDoSalario(compAlvo) {
+  var kv = salarioColetarLocalStorage();
+  if (kv) {
+    var aoVivo = salarioLerDeMapa(kv, compAlvo, { origem: 'localStorage' });
+    if (aoVivo) return aoVivo;
+  }
+  if (futuro.renda && futuro.renda.fonte === 'salario') return futuro.renda;
+  return null;
+}
+function futRendaAtual(compAlvo) { return lerRendaDoSalario(compAlvo) || futuro.renda || null; }
+function importarBackupSalario(parsed) {
+  if (!parsed || parsed.app !== SALARIO_APP_ID || !parsed.data || typeof parsed.data !== 'object') {
+    return { ok: false, motivo: 'Este arquivo não é um backup do app Meu Salário Japão.' };
+  }
+  var hoje = typeof todayISO === 'function' ? todayISO() : '2026-01-01';
+  var compProx = futAddMeses(futCompDe(hoje), 1);
+  var lida = salarioLerDeMapa(parsed.data, compProx, {
+    origem: 'backup-salario',
+    lidaEm: parsed.exportedAt || new Date().toISOString()
+  });
+  if (!lida) {
+    return { ok: false, motivo: 'O backup do Salário foi lido, mas ainda não tem resumo mensal salvo (holerite ou estimativa).' };
+  }
+  futuro.renda = lida;
+  futuroSave();
+  if (typeof document !== 'undefined' && typeof renderFuturo === 'function') renderFuturo();
+  return { ok: true, renda: lida };
+}
 
 /* ---------- pagar / desfazer (cria UM gasto, sem duplicar) ---------- */
 function futAcharItemPagamento(vencId) {
@@ -569,24 +716,41 @@ function renderFuturo() {
   gerarVencimentos(futuro, hoje);
   var compProx = futAddMeses(futCompDe(hoje), 1);
   var comp = futComprometido(futuro, compProx);
-  var renda = futRendaAtual();
+  var renda = futRendaAtual(compProx);
   var hero = $('futuroHero');
   if (hero) {
     var pctRenda = renda ? formatarPorcento(comp.total, renda.valor) : null;
     var sobra = renda ? renda.valor - comp.total : null;
+    var rendaOrigemTxt = '';
+    if (renda && renda.fonte === 'salario') {
+      rendaOrigemTxt = ' (Salário' +
+        (renda.competencia ? ' · ' + futCompTexto(renda.competencia) : '') +
+        (renda.origem === 'backup-salario' ? ' · backup' : ' · automático') +
+        (renda.ehEstimativa ? ' · ESTIMATIVA' : '') + ')';
+    } else if (renda) {
+      rendaOrigemTxt = ' (ESTIMATIVA manual temporária — o certo é vir do Salário)';
+    }
+    var pessoasHtml = '';
+    if (renda && Array.isArray(renda.pessoas) && renda.pessoas.length > 1) {
+      pessoasHtml = '<div class="futuro-hero-sub">' + renda.pessoas.map(function (p) {
+        var pp = formatarPorcento(p.valor, renda.valor);
+        return esc(p.name) + ': ' + fmtYen(p.valor) + (pp ? ' (' + pp + ')' : '') +
+          (p.ehEstimativa ? ' ESTIMATIVA' : '');
+      }).join(' · ') + '</div>';
+    }
     hero.innerHTML =
       '<div class="total-label">Do próximo salário (' + futCompTexto(compProx) + '), já está falado' +
-      (comp.temEstimativa ? ' · estimativa' : '') + '</div>' +
+      (comp.temEstimativa ? ' · ESTIMATIVA' : '') + '</div>' +
       '<div class="total-value" id="futuroHeroValor">' + fmtYen(comp.total) + '</div>' +
       (renda
-        ? '<div class="futuro-hero-sub">' + (pctRenda || '') + ' da renda esperada de ' + fmtYen(renda.valor) +
-          (renda.fonte === 'salario'
-            ? ' (lida do Salário' + (renda.lidaEm ? ' em ' + fmtDateBR(String(renda.lidaEm).slice(0, 10)) : '') + ')'
-            : ' (valor temporário digitado aqui — o certo é vir do Salário)') + '</div>' +
+        ? '<div class="futuro-hero-sub">' + (pctRenda || '') + ' da renda ' +
+          (renda.ehEstimativa ? 'ESTIMATIVA' : 'esperada') + ' de ' + fmtYen(renda.valor) +
+          rendaOrigemTxt + '</div>' +
+          pessoasHtml +
           '<div class="futuro-hero-sub">Sobra esperada: <strong class="' +
           (sobra < 0 ? 'mneg' : 'mpos') + '">' + (sobra < 0 ? '↓ ' : '↑ ') + fmtYen(sobra) + '</strong></div>'
-        : '<div class="futuro-hero-sub">Renda ainda não informada no Salário — por isso não mostro a %. ' +
-          'Quando a leitura do Salário estiver pronta, ela aparece aqui sozinha.</div>') +
+        : '<div class="futuro-hero-sub">Renda ainda não lida do Salário — por isso não mostro a %. ' +
+          'Abra os dois apps na mesma origem ou importe o backup JSON do Salário abaixo.</div>') +
       '<div class="split2">' +
       '<div class="split-box"><span class="split-icon">🔁</span><span class="split-label">Contas que se repetem</span>' +
       '<span class="split-value">' + fmtYen(comp.recorrentes) + '</span>' +
@@ -608,6 +772,20 @@ function renderFuturo() {
         if (k < 1) requestAnimationFrame(passo); else el.textContent = fmtYen(alvo);
       };
       requestAnimationFrame(passo);
+    }
+  }
+  var rendaStatus = $('futuroRendaStatus');
+  if (rendaStatus) {
+    if (renda && renda.fonte === 'salario') {
+      rendaStatus.textContent = 'Conectado ao Salário (' +
+        (renda.origem === 'backup-salario' ? 'backup importado' : 'leitura automática neste aparelho') +
+        '): ' + fmtYen(renda.valor) +
+        (renda.competencia ? ' · ' + futCompTexto(renda.competencia) : '') +
+        (renda.ehEstimativa ? ' · ESTIMATIVA' : '') + '.';
+    } else if (renda) {
+      rendaStatus.textContent = 'Usando valor manual temporário (ESTIMATIVA): ' + fmtYen(renda.valor) + '.';
+    } else {
+      rendaStatus.textContent = 'Nenhuma renda do Salário encontrada ainda neste aparelho.';
     }
   }
   var rendaInput = $('futuroRendaValor');
@@ -938,16 +1116,52 @@ function futuroBind() {
     var el = $(id);
     if (el) { el.addEventListener('input', futuroFormParcelaPreview); el.addEventListener('change', futuroFormParcelaPreview); }
   });
+  var salarioBtn = $('futuroSalarioImport');
+  var salarioFile = $('fileSalarioImport');
+  if (salarioBtn && salarioFile) {
+    salarioBtn.onclick = function () { salarioFile.click(); };
+    salarioFile.onchange = function () {
+      var file = this.files && this.files[0];
+      this.value = '';
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var parsed = JSON.parse(String(reader.result || ''));
+          var res = importarBackupSalario(parsed);
+          if (!res.ok) { toast(res.motivo); return; }
+          toast('Renda importada do Salário: ' + fmtYen(res.renda.valor) +
+            (res.renda.ehEstimativa ? ' (ESTIMATIVA).' : '.'));
+        } catch (e) {
+          toast('Arquivo inválido. Selecione o backup JSON do app Meu Salário Japão.');
+        }
+      };
+      reader.readAsText(file);
+    };
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('storage', function (ev) {
+      if (ev && ev.key && ev.key.indexOf('msj-') === 0) renderFuturo();
+    });
+  }
   var rendaSalvar = $('futuroRendaSalvar');
   if (rendaSalvar) rendaSalvar.onclick = function () {
     var valor = futNum($('futuroRendaValor').value);
     if (!valor) { toast('Informe o valor da renda esperada.'); return; }
+    var kvLive = salarioColetarLocalStorage();
+    var aoVivo = kvLive ? salarioLerDeMapa(kvLive, futAddMeses(futCompDe(todayISO()), 1), { origem: 'localStorage' }) : null;
+    if (aoVivo) {
+      toast('Este aparelho já lê a renda direto do Salário (' + fmtYen(aoVivo.valor) + ').');
+      renderFuturo();
+      return;
+    }
     futuro.renda = {
       valor: valor, competencia: futAddMeses(futCompDe(todayISO()), 1),
-      fonte: 'manual-temporaria', lidaEm: new Date().toISOString()
+      fonte: 'manual-temporaria', origem: 'manual', ehEstimativa: true,
+      pessoas: [], lidaEm: new Date().toISOString()
     };
     futuroSave(); renderFuturo();
-    toast('Renda temporária salva. Quando o Salário estiver ligado, ela vem de lá sozinha.');
+    toast('ESTIMATIVA manual temporária salva. Quando o Salário estiver ligado, ela vem de lá sozinha.');
   };
   var avisos = $('futuroAvisos');
   if (avisos) avisos.onclick = function () {
@@ -1059,6 +1273,8 @@ if (typeof module !== 'undefined' && module.exports) {
     futComprometido: futComprometido, futSaldoParcela: futSaldoParcela,
     futContaNaCompetencia: futContaNaCompetencia,
     futuroMerge: futuroMerge, futuroExcelSheets: futuroExcelSheets,
+    salarioDisplayNet: salarioDisplayNet, salarioLerDeMapa: salarioLerDeMapa,
+    lerRendaDoSalario: lerRendaDoSalario, importarBackupSalario: importarBackupSalario,
     getFuturo: function () { return futuro; },
     setFuturo: function (f) { futuro = sanitizeFuturo(f); return futuro; }
   };

@@ -578,12 +578,16 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
     </div>
     <div class="card mt">
       <h2>Renda do próximo salário</h2>
-      <p class="muted">O certo é a renda vir sozinha do app Salário (ele é a fonte oficial). Enquanto essa ligação não fica pronta, você pode deixar um valor <strong>temporário</strong> aqui só pra ver a % do comprometido — ele é trocado pela leitura do Salário quando ela existir.</p>
-      <div class="field">
-        <label for="futuroRendaValor">Renda esperada do casal (¥) — temporário</label>
+      <p class="muted" id="futuroRendaStatus">Nenhuma renda do Salário encontrada ainda neste aparelho.</p>
+      <p class="muted">A fonte oficial é o app <strong>Meu Salário Japão</strong>. Quando os dois apps estão abertos na mesma origem, a renda líquida vem sozinha (somente leitura). Se preferir ou estiver em outro aparelho/domínio, importe o arquivo de backup JSON do Salário.</p>
+      <div class="stack">
+        <button id="futuroSalarioImport" class="primary big" type="button">⬆️ Importar backup do Salário (.json)</button>
+      </div>
+      <div class="field mt">
+        <label for="futuroRendaValor">Ou deixar uma ESTIMATIVA manual temporária (¥)</label>
         <input id="futuroRendaValor" type="number" inputmode="numeric" min="0" step="1" placeholder="Ex.: 400000">
       </div>
-      <button id="futuroRendaSalvar" class="big" type="button">Salvar renda temporária</button>
+      <button id="futuroRendaSalvar" class="big" type="button">Salvar ESTIMATIVA temporária</button>
     </div>
     <div class="futuro-next-spacer"></div>
     <div id="futuroProximo" class="futuro-next hidden"></div>
@@ -705,6 +709,8 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
 <input id="fileCamera" type="file" accept="image/*" capture="environment" class="hidden">
 <input id="fileGallery" type="file" accept="image/*" class="hidden">
 <input id="fileImport" type="file" accept="application/json,.json" class="hidden">
+<input id="fileSalarioImport" type="file" accept="application/json,.json" class="hidden">
+<input id="fileSalarioImport" type="file" accept="application/json,.json" class="hidden">
 
 <div id="toast" class="toast hidden"></div>
 
