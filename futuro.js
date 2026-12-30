@@ -53,13 +53,13 @@ function futCompValida(c) { return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(c || ''
 
 /* ---------- estado ---------- */
 var FUTURO_LS_KEY = 'rec-futuro-v1';
-var futuro = { contas: [], parcelas: [], vencimentos: [], renda: null };
+var futuro = { contas: [], parcelas: [], vencimentos: [], renda: null, historicoSalario: [] };
 var futuroEditando = null; /* {tipo:'conta'|'parcela', id|null} */
 var futuroHeroAnimado = false;
 var futuroCalComp = null; /* mês do calendário pequeno */
 var futuroDiaSel = null; /* dia tocado no calendário */
 
-function futuroVazio() { return { contas: [], parcelas: [], vencimentos: [], renda: null }; }
+function futuroVazio() { return { contas: [], parcelas: [], vencimentos: [], renda: null, historicoSalario: [] }; }
 function futNum(v) { var n = Math.round(Number(v) || 0); return n > 0 ? n : 0; }
 function futId(prefixo) {
   return prefixo + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
@@ -125,6 +125,29 @@ function sanitizeVencimento(raw) {
     atualizadoEm: Number(raw.atualizadoEm) || 0
   };
 }
+function sanitizeHistoricoSalario(raw) {
+  var byComp = {};
+  (Array.isArray(raw) ? raw : []).forEach(function (h) {
+    if (!h || !futCompValida(h.competencia) || futNum(h.valor) <= 0) return;
+    var pessoas = (Array.isArray(h.pessoas) ? h.pessoas : []).slice(0, 10).map(function (p) {
+      if (!p || futNum(p.valor) <= 0) return null;
+      return { id: String(p.id || '').slice(0, 60), name: String(p.name || 'Pessoa').slice(0, 60),
+        valor: futNum(p.valor), competencia: futCompValida(p.competencia) ? p.competencia : h.competencia,
+        ehEstimativa: !!p.ehEstimativa };
+    }).filter(Boolean);
+    var item = { competencia: h.competencia, valor: futNum(h.valor),
+      ehEstimativa: !!h.ehEstimativa, pessoas: pessoas, lidaEm: h.lidaEm || null };
+    var atual = byComp[h.competencia];
+    if (!atual || historicoVence(item, atual)) byComp[h.competencia] = item;
+  });
+  return Object.keys(byComp).sort().map(function (c) { return byComp[c]; }).slice(-36);
+}
+/* Holerite (não estimativa) sempre vence estimativa da mesma
+   competência — substitui, nunca soma. Empate: leitura mais nova. */
+function historicoVence(novo, atual) {
+  if (!!novo.ehEstimativa !== !!atual.ehEstimativa) return !novo.ehEstimativa;
+  return String(novo.lidaEm || '') >= String(atual.lidaEm || '');
+}
 function sanitizeFuturo(raw) {
   var out = futuroVazio();
   if (!raw || typeof raw !== 'object') return out;
@@ -155,6 +178,7 @@ function sanitizeFuturo(raw) {
       lidaEm: raw.renda.lidaEm || null
     };
   }
+  out.historicoSalario = sanitizeHistoricoSalario(raw.historicoSalario);
   return out;
 }
 function futuroLoad() {
@@ -199,6 +223,10 @@ function futuroMerge(incomingRaw) {
       String(inc.renda.lidaEm || '') > String(futuro.renda.lidaEm || ''))) {
     futuro.renda = inc.renda; mudou = true;
   }
+  var histAntes = JSON.stringify(futuro.historicoSalario || []);
+  futuro.historicoSalario = sanitizeHistoricoSalario(
+    (futuro.historicoSalario || []).concat(inc.historicoSalario || []));
+  if (JSON.stringify(futuro.historicoSalario) !== histAntes) mudou = true;
   if (mudou) { try { localStorage.setItem(FUTURO_LS_KEY, JSON.stringify(futuro)); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */} }
   return mudou;
 }
@@ -428,6 +456,60 @@ function salarioLerDeMapa(kv, compAlvo, opts) {
     lidaEm: options.lidaEm || new Date().toISOString()
   };
 }
+/* Histórico completo do Salário: uma linha por competência,
+   casal somado. Pessoa sem aquele mês não entra (nada inventado). */
+function salarioHistoricoDeMapa(kv, opts) {
+  if (!kv || typeof kv !== 'object') return [];
+  var options = opts || {};
+  var emps = [{ id: 'principal', name: 'Principal' }];
+  try {
+    var parsedEmps = JSON.parse(kv['msj-employees'] || 'null');
+    if (Array.isArray(parsedEmps) && parsedEmps.length) {
+      var validos = parsedEmps.filter(function (e) { return e && e.id && e.name; });
+      if (validos.length) emps = validos;
+    }
+  } catch (e) {/* lista inválida: usa o funcionário principal */}
+  var modo = typeof appMode === 'function' ? appMode() : 'familia';
+  if (modo === 'individual') {
+    var filtroId = kv['msj-deviceOwner'] || kv['msj-activeEmployee'] || '';
+    var dono = emps.filter(function (e) { return e.id === filtroId; });
+    if (dono.length) emps = dono;
+  }
+  var comps = {};
+  emps.forEach(function (emp) {
+    var prefix = salarioMonthPrefix(emp.id);
+    Object.keys(kv).forEach(function (k) {
+      if (k.indexOf(prefix) === 0 && futCompValida(k.slice(prefix.length))) {
+        comps[k.slice(prefix.length)] = true;
+      }
+    });
+  });
+  return Object.keys(comps).sort().map(function (comp) {
+    var pessoas = [], total = 0, temEstimativa = false;
+    emps.forEach(function (emp) {
+      var snap = null;
+      try { snap = JSON.parse(kv[salarioMonthPrefix(emp.id) + comp] || 'null'); }
+      catch (e) { return; }
+      var d = salarioDisplayNet(snap);
+      if (!d) return;
+      total += d.valor;
+      if (d.ehEstimativa) temEstimativa = true;
+      pessoas.push({ id: String(emp.id), name: String(emp.name), valor: d.valor,
+        competencia: comp, ehEstimativa: d.ehEstimativa });
+    });
+    if (!total) return null;
+    return { competencia: comp, valor: futNum(total), ehEstimativa: temEstimativa,
+      pessoas: pessoas, lidaEm: options.lidaEm || new Date().toISOString() };
+  }).filter(Boolean);
+}
+function futMesclarHistoricoSalario(lista) {
+  var antes = JSON.stringify(futuro.historicoSalario || []);
+  futuro.historicoSalario = sanitizeHistoricoSalario(
+    (futuro.historicoSalario || []).concat(lista || []));
+  var mudou = JSON.stringify(futuro.historicoSalario) !== antes;
+  if (mudou) futuroSave();
+  return mudou;
+}
 function salarioColetarLocalStorage() {
   if (typeof localStorage === 'undefined') return null;
   var kv = {};
@@ -449,6 +531,7 @@ function salarioColetarLocalStorage() {
 function lerRendaDoSalario(compAlvo) {
   var kv = salarioColetarLocalStorage();
   if (kv) {
+    futMesclarHistoricoSalario(salarioHistoricoDeMapa(kv, {}));
     var aoVivo = salarioLerDeMapa(kv, compAlvo, { origem: 'localStorage' });
     if (aoVivo) return aoVivo;
   }
@@ -470,6 +553,9 @@ function importarBackupSalario(parsed) {
     return { ok: false, motivo: 'O backup do Salário foi lido, mas ainda não tem resumo mensal salvo (holerite ou estimativa).' };
   }
   futuro.renda = lida;
+  futuro.historicoSalario = sanitizeHistoricoSalario(
+    (futuro.historicoSalario || []).concat(
+      salarioHistoricoDeMapa(parsed.data, { lidaEm: lida.lidaEm })));
   futuroSave();
   if (typeof document !== 'undefined' && typeof renderFuturo === 'function') renderFuturo();
   return { ok: true, renda: lida };
@@ -1254,6 +1340,145 @@ function futuroBind() {
   });
 }
 
+
+/* ===== Início formato novo (aprovado 2026-12-30) =====
+   Benefício primeiro: saldo do mês (entradas do Salário menos
+   saídas dos Recibos), % da renda, comprometido, prontidão,
+   marcos e histórico. Sem renda lida, mostra o caminho honesto
+   — nunca inventa saldo. Estimativa rotulada; holerite substitui. */
+function futCompTextoLongo(comp) {
+  if (!futCompValida(comp)) return comp || '';
+  var nomes = (typeof MONTH_NAMES !== 'undefined') ? MONTH_NAMES :
+    ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  return nomes[+comp.slice(5, 7) - 1] + ' de ' + comp.slice(0, 4);
+}
+function futBarraProntidao(rotulo, pct) {
+  var p = pct == null ? null : Math.max(0, Math.min(100, Math.round(pct)));
+  return '<div class="hn-bar-row"><span>' + esc(rotulo) + '</span><b>' +
+    (p == null ? '—' : p + '%') + '</b></div>' +
+    '<div class="hn-bar"><div class="hn-fill" style="width:' + (p || 0) + '%"></div></div>';
+}
+function renderHomeNovo() {
+  var el = document.getElementById('homeNovo');
+  if (!el || typeof viewMonth === 'undefined' || !viewMonth) return;
+  var comp = monthKey(viewMonth.y, viewMonth.m);
+  /* leitura ao vivo também alimenta o histórico (mesma origem) */
+  var rendaViva = (typeof lerRendaDoSalario === 'function') ? lerRendaDoSalario(comp) : null;
+  var hist = futuro.historicoSalario || [];
+  var entrada = null;
+  hist.forEach(function (h) { if (h.competencia === comp) entrada = h; });
+  if (!entrada && rendaViva && rendaViva.competencia === comp) entrada = rendaViva;
+  var vis = (typeof visibleItems === 'function') ? visibleItems() : [];
+  var saidasItens = vis.filter(function (it) {
+    return (it.type === 'recibo' && periodKeyOf(it.date) === comp) ||
+           (it.type === 'conta' && periodKeyOf(it.dueDate || it.date) === comp);
+  });
+  var saidas = saidasItens.reduce(function (s, it) { return s + (it.amount || 0); }, 0);
+  var entradas = entrada ? entrada.valor : null;
+  var saldo = entradas != null ? entradas - saidas : null;
+  var pctSaldo = entradas ? formatarPorcento(saldo, entradas) : null;
+  var pctSaidas = entradas ? formatarPorcento(saidas, entradas) : null;
+  var compProx = futAddMeses(futCompDe(todayISO()), 1);
+  var comprometido = futComprometido(futuro, compProx);
+  var rendaProx = null;
+  hist.forEach(function (h) { if (h.competencia === compProx) rendaProx = h; });
+  if (!rendaProx && futuro.renda && futuro.renda.competencia === compProx) rendaProx = futuro.renda;
+  var pctComp = rendaProx ? formatarPorcento(comprometido.total, rendaProx.valor) : null;
+  /* prontidão derivada só dos lançamentos */
+  var vencMes = futuro.vencimentos.filter(function (v) {
+    return v.competencia === futCompDe(todayISO()) && v.estado !== 'cancelado';
+  });
+  var contasCobertas = vencMes.length
+    ? vencMes.filter(function (v) { return v.estado === 'pago'; }).length / vencMes.length * 100 : null;
+  var reserva = (entradas && saldo > 0) ? saldo / entradas * 100 : (entradas ? 0 : null);
+  var classificados = saidasItens.length
+    ? saidasItens.filter(function (it) { return it.category && it.category !== 'Outros'; }).length /
+      saidasItens.length * 100 : null;
+  var pessoasHtml = entrada && entrada.pessoas && entrada.pessoas.length
+    ? entrada.pessoas.map(function (p) {
+        return '<div class="hn-row"><span>' + esc(p.name) + ' · ' +
+          (p.ehEstimativa ? 'ESTIMATIVA' : 'holerite') + '</span><b>' + fmtYen(p.valor) +
+          (formatarPorcento(p.valor, entradas) ? ' <span class="pct">' +
+            formatarPorcento(p.valor, entradas) + '</span>' : '') + '</b></div>';
+      }).join('')
+    : '<p class="muted">Importe o backup do Salário na aba Futuro ou abra os dois apps neste aparelho.</p>';
+  var byCat = {};
+  saidasItens.forEach(function (it) {
+    var g = it.category || 'Outros'; byCat[g] = (byCat[g] || 0) + (it.amount || 0);
+  });
+  var catsHtml = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; })
+    .slice(0, 6).map(function (c) {
+      return '<div class="hn-row"><span>' + esc(c) + '</span><b>' + fmtYen(byCat[c]) +
+        (entradas && formatarPorcento(byCat[c], entradas)
+          ? ' <span class="pct">' + formatarPorcento(byCat[c], entradas) + ' da renda</span>' : '') +
+        '</b></div>';
+    }).join('') || '<p class="muted">Sem saídas lançadas neste período.</p>';
+  var histHtml = hist.slice(-6).reverse().map(function (h) {
+    return '<div class="hn-row"><span>' + esc(futCompTextoLongo(h.competencia)) +
+      (h.ehEstimativa ? ' · ESTIMATIVA' : ' · holerite') + '</span><b>' + fmtYen(h.valor) + '</b></div>';
+  }).join('') || '<p class="muted">Nenhum mês do Salário importado ainda. Na aba Futuro, importe o backup do Salário uma vez — os meses anteriores entram juntos.</p>';
+  el.innerHTML =
+    '<div class="hn-hero"><small>Você sabe se o mês está sobrando</small>' +
+    (saldo != null
+      ? '<div class="hn-saldo ' + moneyClass(saldo, 'total') + '">' + fmtYen(saldo) + '</div>' +
+        '<div>Saldo do mês' + (pctSaldo ? ' · <b>' + pctSaldo + ' da renda</b>' : '') +
+        (entrada.ehEstimativa ? ' · ESTIMATIVA' : '') + '</div>'
+      : '<div class="hn-saldo">Renda ainda não lida</div>' +
+        '<div>Por isso não mostro saldo inventado. Conecte o Salário na aba Futuro.</div>') +
+    '<p>Entradas do Salário menos saídas dos Recibos. Toque nos cartões para ver de onde veio cada número.</p></div>' +
+    '<div class="hn-grid">' +
+    '<button type="button" class="hn-card" data-hn="entradas" aria-expanded="false">↓ Entradas<b>' +
+      (entradas != null ? fmtYen(entradas) : '—') + '</b><span>' +
+      (entrada ? (entrada.ehEstimativa ? 'Salário · ESTIMATIVA' : 'Salário · holerite') : 'Salário não lido') +
+      ' ›</span></button>' +
+    '<button type="button" class="hn-card" data-hn="saidas" aria-expanded="false">↑ Saídas<b class="' +
+      moneyClass(saidas, 'out') + '">' + fmtYen(saidas) + '</b><span>' +
+      (pctSaidas ? pctSaidas + ' da renda' : 'recibos + contas') + ' ›</span></button></div>' +
+    '<div class="hn-detail hidden" id="hn-entradas"><b>De onde veio</b>' + pessoasHtml +
+    '<p class="muted">Estimativa aparece marcada ESTIMATIVA e é substituída pelo holerite, sem somar duas vezes.</p></div>' +
+    '<div class="hn-detail hidden" id="hn-saidas"><b>Para onde foi</b>' + catsHtml + '</div>' +
+    '<div class="card hn-section"><h2>Próximo mês já comprometido</h2>' +
+    '<div class="hn-big">' + fmtYen(comprometido.total) +
+    (pctComp ? ' · ' + pctComp + ' da renda' : '') +
+    (comprometido.temEstimativa ? ' · ESTIMATIVA' : '') + '</div>' +
+    (rendaProx && comprometido.total
+      ? '<div class="hn-bar"><div class="hn-fill" style="width:' +
+        Math.min(100, Math.round(comprometido.total / rendaProx.valor * 100)) + '%"></div></div>' : '') +
+    '<p class="muted">Contas e parcelas de ' + esc(futCompTextoLongo(compProx)) +
+    ' — você vê antes de vencer, sem surpresa.</p></div>' +
+    '<div class="card hn-section"><h2>Sua prontidão do mês</h2>' +
+    futBarraProntidao('Contas cobertas', contasCobertas) +
+    futBarraProntidao('Reserva do mês', reserva) +
+    futBarraProntidao('Lançamentos classificados', classificados) +
+    '<p class="muted">Barras calculadas dos seus lançamentos. Não é nota oficial nem promessa.</p></div>' +
+    '<div class="card hn-section"><h2>Marcos simples</h2>' +
+    '<div class="hn-row"><span>Semana 1</span><b>Conferir holerite</b></div>' +
+    '<div class="hn-row"><span>Semana 2</span><b>Contas do mês</b></div>' +
+    '<div class="hn-row"><span>Semana 3</span><b>Separar reserva</b></div>' +
+    '<div class="hn-row"><span>Semana 4</span><b>Fechar e comparar</b></div></div>' +
+    '<div class="card hn-section"><h2>Histórico do Salário</h2>' + histHtml +
+    '<p class="muted">Meses anteriores importados uma vez; depois cada holerite novo entra sem duplicar.</p></div>';
+  if (!el.dataset.hnBound) {
+    el.dataset.hnBound = '1';
+    el.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-hn]');
+      if (!btn) return;
+      var det = document.getElementById('hn-' + btn.getAttribute('data-hn'));
+      if (!det) return;
+      var abrir = det.classList.contains('hidden');
+      det.classList.toggle('hidden', !abrir);
+      btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+      btn.classList.toggle('on', abrir);
+    });
+  }
+}
+if (typeof renderHome === 'function' && !renderHome.__hn) {
+  var renderHomeOriginal = renderHome;
+  renderHome = function () { renderHomeOriginal(); renderHomeNovo(); };
+  renderHome.__hn = true;
+}
+
+
 if (typeof document !== 'undefined' && document.getElementById) {
   var futuroInit = function () {
     futuroLoad();
@@ -1274,6 +1499,7 @@ if (typeof module !== 'undefined' && module.exports) {
     futContaNaCompetencia: futContaNaCompetencia,
     futuroMerge: futuroMerge, futuroExcelSheets: futuroExcelSheets,
     salarioDisplayNet: salarioDisplayNet, salarioLerDeMapa: salarioLerDeMapa,
+    salarioHistoricoDeMapa: salarioHistoricoDeMapa, sanitizeHistoricoSalario: sanitizeHistoricoSalario,
     lerRendaDoSalario: lerRendaDoSalario, importarBackupSalario: importarBackupSalario,
     getFuturo: function () { return futuro; },
     setFuturo: function (f) { futuro = sanitizeFuturo(f); return futuro; }

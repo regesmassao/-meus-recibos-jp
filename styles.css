@@ -459,3 +459,24 @@ body.salro-valores-ocultos .salro-footer img{filter:none}
   .decision-progress>div{transition:none}
   .decision-progress>div.sobe{animation:none}
 }
+
+/* Início formato novo v1.35.7 */
+.hn-hero{background:var(--navy-casa);color:#fff8e8;border-radius:var(--r-md);padding:20px;margin-bottom:12px}
+.hn-hero small{color:#fbe5bf;font-weight:700}
+.hn-hero p{margin:10px 0 0;font-size:14px;opacity:.92}
+.hn-saldo{font-size:36px;font-weight:800;margin:6px 0;font-variant-numeric:tabular-nums}
+.hn-saldo.mpos{color:var(--saldo-positivo-no-marinho)}
+.hn-saldo.mneg{color:var(--valor-negativo-no-marinho)}
+.hn-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.hn-card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);padding:16px;text-align:left;width:100%}
+.hn-card b{font-size:22px;display:block;margin:6px 0;font-variant-numeric:tabular-nums}
+.hn-card span{color:var(--muted);font-size:13px}
+.hn-card.on{border-color:var(--navy);background:#f3eddc}
+.hn-detail{background:#fff3d6;border:1px solid var(--line);border-radius:var(--r-md);padding:14px;margin-bottom:12px}
+.hn-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.hn-row:last-child{border-bottom:0}
+.hn-big{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.hn-bar{height:12px;background:#eee2c8;border-radius:99px;overflow:hidden;margin:8px 0 12px}
+.hn-fill{height:100%;background:var(--acento-do-app);border-radius:99px}
+.hn-bar-row{display:flex;justify-content:space-between;gap:12px}
+@media (prefers-reduced-motion:no-preference){.hn-card{transition:transform .15s ease}.hn-card:active{transform:scale(.98)}}
