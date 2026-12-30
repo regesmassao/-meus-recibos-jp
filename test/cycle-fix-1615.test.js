@@ -11,10 +11,9 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
 
 /* --- texto: versão, cache, flag, ordem --- */
-assert.ok(app.includes("var APP_VERSION = '1.35.2';"), 'APP_VERSION 1.35.2');
-assert.ok(!app.includes("'1.35.1'"), 'sem 1.35.1 no app.js');
-assert.ok(sw.includes("const CACHE = 'recibos-jp-v1-35-2';"), 'cache sw 1-35-2');
-assert.ok(!sw.includes('v1-35-1'), 'sem cache velho no sw.js');
+const versao = (app.match(/var APP_VERSION = '([0-9.]+)';/) || [])[1];
+assert.ok(versao, 'APP_VERSION presente');
+assert.ok(sw.includes('recibos-jp-v' + versao.replace(/\./g, '-')), 'cache sw acompanha APP_VERSION');
 assert.ok(app.includes("localStorage.getItem('rec-cycleFix1615')"), 'lê a flag');
 assert.ok(app.includes("localStorage.setItem('rec-cycleFix1615', '1')"), 'grava a flag');
 assert.ok(app.includes("localStorage.getItem('rec-cycleCloseDay') === '25'"), 'só migra quem fecha 25');

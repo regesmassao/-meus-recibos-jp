@@ -367,7 +367,7 @@ function salarioMonthPrefix(empId) {
 function salarioLerDeMapa(kv, compAlvo, opts) {
   if (!kv || typeof kv !== 'object') return null;
   var options = opts || {};
-  var emps = [{ id: 'principal', name: 'Reges' }];
+  var emps = [{ id: 'principal', name: 'Principal' }];
   try {
     var parsedEmps = JSON.parse(kv['msj-employees'] || 'null');
     if (Array.isArray(parsedEmps) && parsedEmps.length) {

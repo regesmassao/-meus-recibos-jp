@@ -31,12 +31,12 @@ test('salarioDisplayNet: holerite vence estimativa e bônus não duplica', () =>
 test('salarioLerDeMapa: soma casal, respeita competência e marca estimativa', () => {
   const kv = {
     'msj-employees': JSON.stringify([
-      { id: 'principal', name: 'Reges', color: '#2563eb' },
-      { id: 'gislaine', name: 'Gislaine', color: '#db2777' }
+      { id: 'principal', name: 'Pessoa A', color: '#2563eb' },
+      { id: 'pessoa-b', name: 'Pessoa B', color: '#db2777' }
     ]),
     'msj-v4-3-months-2026-12': JSON.stringify({ source: 'payslip', net: 240000 }),
     'msj-v4-3-months-2027-01': JSON.stringify({ estOnly: true, estNet: 260000 }),
-    'msj-func-gislaine-months-2026-12': JSON.stringify({ source: 'payslip', net: 180000 })
+    'msj-func-pessoa-b-months-2026-12': JSON.stringify({ source: 'payslip', net: 180000 })
   };
 
   const r = futuro.salarioLerDeMapa(kv, '2027-01', { origem: 'localStorage', lidaEm: '2026-12-29T10:00:00.000Z' });
@@ -46,8 +46,8 @@ test('salarioLerDeMapa: soma casal, respeita competência e marca estimativa', (
   assert.equal(r.competencia, '2027-01');
   assert.equal(r.ehEstimativa, true);
   assert.deepEqual(r.pessoas, [
-    { id: 'principal', name: 'Reges', valor: 260000, competencia: '2027-01', ehEstimativa: true },
-    { id: 'gislaine', name: 'Gislaine', valor: 180000, competencia: '2026-12', ehEstimativa: false }
+    { id: 'principal', name: 'Pessoa A', valor: 260000, competencia: '2027-01', ehEstimativa: true },
+    { id: 'pessoa-b', name: 'Pessoa B', valor: 180000, competencia: '2026-12', ehEstimativa: false }
   ]);
 });
 
