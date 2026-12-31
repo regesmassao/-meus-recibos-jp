@@ -566,3 +566,10 @@ body .salro-eye-btn{min-height:48px;font-size:14.5px;padding:10px 14px}
 .barbtn{min-height:52px;padding:8px 2px}
 .catbar-top{font-size:15px}
 @media (prefers-reduced-motion:reduce){.hn-card:active{transform:none}}
+
+/* v1.35.14: quadradinhos pequenos copiar/colar por campo (issue #23).
+   Só apresentação: 40px ao lado da janelinha, sem botão gigante. */
+.field-squares{display:flex;gap:8px;align-items:center}
+.field-squares input{flex:1;min-width:0}
+.square-btn{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;display:grid;place-items:center;flex:none}
+.square-btn:active{outline:3px solid #B45309;outline-offset:1px;background:#F3EDDC}

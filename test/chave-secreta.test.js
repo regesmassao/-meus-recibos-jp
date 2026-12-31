@@ -35,13 +35,22 @@ test('nenhum console.* em produção (segredo nunca logado)', () => {
   }
 });
 
-test('botão Copiar acesso copia link+chave sem desmascarar, com aviso de senha', () => {
-  assert.match(index, /id="driveCopyAccess"[^>]*aria-label="Copiar acesso: link e chave secreta">📋 Copiar acesso/);
+test('quadradinhos copiar/colar por campo, sem botão gigante (v1.35.14)', () => {
+  for (const [id, label] of [['driveUrlCopy', 'Copiar link'], ['driveUrlPaste', 'Colar link'],
+                             ['driveKeyCopy', 'Copiar chave'], ['driveKeyPaste', 'Colar chave']]) {
+    assert.match(index, new RegExp(`id="${id}" class="square-btn"[^>]*aria-label="${label}" title="${label}"`), id);
+  }
+  assert.doesNotMatch(index, /driveCopyAccess/);
+  assert.doesNotMatch(index, /📋 Copiar acesso/);
   assert.match(index, /id="driveCopyWarn"[^>]*>[^<]*inclui a chave secreta — trate como senha/);
   assert.match(index, /id="driveCopyStatus"[^>]*role="status"/);
-  assert.match(app, /function driveCopyAccess/);
-  assert.match(app, /Link do script: /);
-  assert.match(app, /Chave secreta: /);
-  assert.match(app, /Acesso copiado \(link \+ chave secreta\)\. Trate como senha/);
-  assert.match(app, /driveCopyAccess.*onclick|onclick.*driveCopyAccess/);
+  assert.match(app, /function driveCopyField/);
+  assert.match(app, /function drivePasteField/);
+  assert.match(app, /function driveExtractField/);
+  assert.match(app, /Link do script:/);
+  assert.match(app, /Chave secreta:/);
+  assert.match(app, /inclui a chave secreta, trate como senha/);
+  assert.match(app, /driveUrlCopy/);
+  assert.match(app, /driveKeyPaste/);
+  assert.doesNotMatch(app, /function driveCopyAccess/);
 });
