@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.7'; /* ponte Salário→Recibos publicada 2026-12-30 */ /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.8'; /* ponte Salário→Recibos publicada 2026-12-30 */ /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 
 /* v1.35.2 (2026-12-25): correção única do ciclo 26->25 para
@@ -2342,6 +2342,49 @@ function hideSaveWarn() {
   var el = document.getElementById('saveWarn');
   if (el) el.classList.add('hidden');
 }
+
+/* v1.35.8: linhas completas do recibo (base Compras/Supermercado).
+   Aditivo e retrocompatível: item antigo sem lines continua válido;
+   campo não lido com segurança fica null/'' — nunca inventado. */
+function numOrNull_(v){var n=Number(v);return (v!==null&&v!==undefined&&v!==''&&isFinite(n)&&n>=0)?Math.round(n):null;}
+function sanitizeLines(raw){
+  if(!Array.isArray(raw)) return [];
+  return raw.slice(0,200).map(function(l){
+    if(!l||typeof l!=='object') return null;
+    var nameJp=String(l.nameJp||l.nome_jp||l.nome||l.name||'').trim().slice(0,160);
+    var namePt=String(l.namePt||l.nome_pt||'').trim().slice(0,160);
+    if(!nameJp&&!namePt) return null;
+    var qty=Number(l.qty!=null?l.qty:(l.quantidade!=null?l.quantidade:null));
+    var tax=Number(l.taxRate!=null?l.taxRate:(l.imposto_aliquota!=null?l.imposto_aliquota:null));
+    return {nameJp:nameJp,namePt:namePt,
+      qty:(isFinite(qty)&&qty>0)?qty:null,
+      unitPrice:numOrNull_(l.unitPrice!=null?l.unitPrice:l.preco_unitario),
+      lineTotal:numOrNull_(l.lineTotal!=null?l.lineTotal:(l.total_linha!=null?l.total_linha:l.preco)),
+      discount:numOrNull_(l.discount!=null?l.discount:l.desconto),
+      taxRate:(tax===8||tax===10)?tax:null,
+      jan:String(l.jan||l.codigo||'').replace(/[^0-9]/g,'').slice(0,14),
+      expiry:(typeof (l.expiry||l.validade)==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(l.expiry||l.validade))?(l.expiry||l.validade):null,
+      warranty:String(l.warranty||l.garantia||'').trim().slice(0,120)};
+  }).filter(Boolean);
+}
+function linesToText(lines){
+  return sanitizeLines(lines).map(function(l){
+    return [l.nameJp||l.namePt,l.qty==null?'':l.qty,l.unitPrice==null?'':l.unitPrice,l.lineTotal==null?'':l.lineTotal].join(' | ');
+  }).join('\n');
+}
+function parseLinesText(text,previous){
+  var prev=sanitizeLines(previous);
+  return String(text||'').split('\n').map(function(row,i){
+    var p=row.split('|').map(function(s){return s.trim();});
+    if(!p[0]) return null;
+    var old=prev[i]||{};
+    return sanitizeLines([{nameJp:p[0],namePt:old.namePt||'',qty:p[1]?Number(p[1]):null,
+      unitPrice:p[2]?Number(String(p[2]).replace(/[^0-9]/g,'')):null,
+      lineTotal:p[3]?Number(String(p[3]).replace(/[^0-9]/g,'')):null,
+      discount:old.discount,taxRate:old.taxRate,jan:old.jan,expiry:old.expiry,warranty:old.warranty}])[0];
+  }).filter(Boolean);
+}
+
 function sanitizeItem(raw) {
   if (!raw || typeof raw !== 'object' || !raw.id) return null;
   var type = TYPES[raw.type] ? raw.type : 'recibo';
@@ -2402,6 +2445,14 @@ function sanitizeItem(raw) {
     toAccount: typeof raw.toAccount === 'string' ? raw.toAccount.trim().slice(0, 60) : '',
     /* v1.34-dev (Futuro): vínculo vencimento->gasto, anti-duplicidade */
     futuroVencimentoId: typeof raw.futuroVencimentoId === 'string' ? raw.futuroVencimentoId.slice(0, 120) : '',
+    lines: sanitizeLines(raw.lines),
+    subtotal: numOrNull_(raw.subtotal),
+    tax8: numOrNull_(raw.tax8),
+    tax10: numOrNull_(raw.tax10),
+    discountTotal: numOrNull_(raw.discountTotal),
+    pointsEarned: numOrNull_(raw.pointsEarned),
+    pointsUsed: numOrNull_(raw.pointsUsed),
+    paymentMethod: String(raw.paymentMethod || '').trim().slice(0, 60),
     createdAt: createdAt,
     /* v1.33.2: carimbo da última alteração LOCAL do item — é ele
        que decide a junção (mais novo vence; cópia velha da nuvem
@@ -3575,7 +3626,15 @@ function aiReadingToFormData(leitura, it) {
     category: cat || (it ? it.category : 'Outros'),
     dueDate: aiValidDate_(l.vencimento) || (it ? it.dueDate : null),
     validUntil: aiValidDate_(l.valida_ate) || (it ? it.validUntil : null),
-    note: it ? (it.note || '') : ''
+    note: it ? (it.note || '') : '',
+    lines: sanitizeLines(l.lines || l.itens).length ? sanitizeLines(l.lines || l.itens) : (it ? sanitizeLines(it.lines) : []),
+    subtotal: aiNumOrNull_(l.subtotal) !== null ? aiNumOrNull_(l.subtotal) : (it ? numOrNull_(it.subtotal) : null),
+    tax8: aiNumOrNull_(l.imposto_8) !== null ? aiNumOrNull_(l.imposto_8) : (it ? numOrNull_(it.tax8) : null),
+    tax10: aiNumOrNull_(l.imposto_10) !== null ? aiNumOrNull_(l.imposto_10) : (it ? numOrNull_(it.tax10) : null),
+    discountTotal: aiNumOrNull_(l.desconto_total) !== null ? aiNumOrNull_(l.desconto_total) : (it ? numOrNull_(it.discountTotal) : null),
+    pointsEarned: aiNumOrNull_(l.pontos_ganhos) !== null ? aiNumOrNull_(l.pontos_ganhos) : (it ? numOrNull_(it.pointsEarned) : null),
+    pointsUsed: aiNumOrNull_(l.pontos_usados) !== null ? aiNumOrNull_(l.pontos_usados) : (it ? numOrNull_(it.pointsUsed) : null),
+    paymentMethod: (typeof l.forma_pagamento === 'string' && l.forma_pagamento.trim()) ? l.forma_pagamento.trim().slice(0,60) : (it ? (it.paymentMethod || '') : '')
   };
 }
 
@@ -3769,7 +3828,15 @@ function formSnapshotForAi() {
     category: $('fCategory').value || 'Outros',
     dueDate: $('fDue').value || null,
     validUntil: $('fValid').value || null,
-    note: $('fNote').value
+    note: $('fNote').value,
+    lines: $('fLines') ? parseLinesText($('fLines').value, []) : [],
+    subtotal: $('fSubtotal') && $('fSubtotal').value!=='' ? num('fSubtotal') : null,
+    tax8: $('fTax8') && $('fTax8').value!=='' ? num('fTax8') : null,
+    tax10: $('fTax10') && $('fTax10').value!=='' ? num('fTax10') : null,
+    discountTotal: $('fDiscountTotal') && $('fDiscountTotal').value!=='' ? num('fDiscountTotal') : null,
+    pointsEarned: $('fPointsEarned') && $('fPointsEarned').value!=='' ? num('fPointsEarned') : null,
+    pointsUsed: $('fPointsUsed') && $('fPointsUsed').value!=='' ? num('fPointsUsed') : null,
+    paymentMethod: $('fPaymentMethod') ? $('fPaymentMethod').value.trim() : ''
   };
 }
 
@@ -3856,6 +3923,11 @@ function openReview(data, photo, link, editId) {
   /* v1.30: os chips acompanham os valores que vieram pro form. */
   syncAccountChips();
   $('fNote').value = data.note || '';
+  var setVal=function(id,v){var e=$(id); if(e) e.value=(v==null?'':v);};
+  setVal('fLines', linesToText(data.lines));
+  setVal('fSubtotal', data.subtotal); setVal('fTax8', data.tax8); setVal('fTax10', data.tax10);
+  setVal('fDiscountTotal', data.discountTotal); setVal('fPointsEarned', data.pointsEarned);
+  setVal('fPointsUsed', data.pointsUsed); setVal('fPaymentMethod', data.paymentMethod || '');
   if (pendingLink) {
     $('fLinkBox').classList.remove('hidden');
     var a = $('fLink');
@@ -3963,6 +4035,14 @@ function saveFromForm() {
     toAccount: formType === 'transferencia' && $('fTo') ? $('fTo').value.trim() : '',
     paid: formType === 'conta' && $('fPaid') ? !!$('fPaid').checked : false,
     note: $('fNote').value.trim(),
+    lines: $('fLines') ? parseLinesText($('fLines').value, editingId ? ((items.find(function(x){return x.id===editingId;})||{}).lines) : (pendingExtracted ? pendingExtracted.lines : [])) : [],
+    subtotal: $('fSubtotal') && $('fSubtotal').value!=='' ? parseInt($('fSubtotal').value,10) : null,
+    tax8: $('fTax8') && $('fTax8').value!=='' ? parseInt($('fTax8').value,10) : null,
+    tax10: $('fTax10') && $('fTax10').value!=='' ? parseInt($('fTax10').value,10) : null,
+    discountTotal: $('fDiscountTotal') && $('fDiscountTotal').value!=='' ? parseInt($('fDiscountTotal').value,10) : null,
+    pointsEarned: $('fPointsEarned') && $('fPointsEarned').value!=='' ? parseInt($('fPointsEarned').value,10) : null,
+    pointsUsed: $('fPointsUsed') && $('fPointsUsed').value!=='' ? parseInt($('fPointsUsed').value,10) : null,
+    paymentMethod: $('fPaymentMethod') ? $('fPaymentMethod').value.trim() : '',
     link: pendingLink || '',
     photo: pendingPhoto,
     createdAt: Date.now()
@@ -4005,6 +4085,9 @@ function saveFromForm() {
       if (pendingExtracted.phone) data.phone = pendingExtracted.phone;
       if (pendingExtracted.place) data.place = pendingExtracted.place;
       data.branch = pendingExtracted.branch || '';
+      if (!data.lines.length && pendingExtracted.lines) data.lines = pendingExtracted.lines;
+      ['subtotal','tax8','tax10','discountTotal','pointsEarned','pointsUsed'].forEach(function(k){ if(data[k]==null && pendingExtracted[k]!=null) data[k]=pendingExtracted[k]; });
+      if (!data.paymentMethod && pendingExtracted.paymentMethod) data.paymentMethod = pendingExtracted.paymentMethod;
     }
     items.push(sanitizeItem(data) || data);
   }
@@ -4050,6 +4133,9 @@ function saveExtractedItem(data, photo, link) {
     validUntil: data.validUntil || null,
     paid: false,
     note: data.note || '',
+    lines: data.lines || [], subtotal: data.subtotal, tax8: data.tax8, tax10: data.tax10,
+    discountTotal: data.discountTotal, pointsEarned: data.pointsEarned, pointsUsed: data.pointsUsed,
+    paymentMethod: data.paymentMethod || '',
     link: link || '',
     photo: photo || null,
     photoAt: data.photoAt || null,
@@ -4769,8 +4855,13 @@ function excelSheets() {
         ? { v: porcentoNumero(byCatAll[c], totalCat), fmt: 'pct' } : '']);
   });
   if (crows.length > 1) crows.push(['Total', totalCat, { v: 1, fmt: 'pct' }]);
+  var lrows = [['Data','Loja','Produto (JP)','Produto (PT)','Qtd','Preço unit. (¥)','Total linha (¥)','Desconto (¥)','Imposto %','JAN','Validade','Garantia']];
+  sorted.forEach(function(it){ sanitizeLines(it.lines).forEach(function(l){
+    lrows.push([it.date||'',it.store||'',l.nameJp,l.namePt,l.qty==null?'':l.qty,l.unitPrice==null?'':l.unitPrice,l.lineTotal==null?'':l.lineTotal,l.discount==null?'':l.discount,l.taxRate==null?'':l.taxRate,l.jan,l.expiry||'',l.warranty]);
+  }); });
   var sheets = [
     { name: 'Lançamentos', rows: rows },
+    { name: 'Produtos', rows: lrows },
     { name: 'Resumo mensal', rows: mrows },
     { name: 'Categorias', rows: crows }
   ];
@@ -5922,7 +6013,7 @@ if (typeof module !== 'undefined' && module.exports) {
     groupPlaces: groupPlaces, placeYears: placeYears,
     findAllDates: findAllDates,
     fmtYen: fmtYen, fmtDateBR: fmtDateBR, mergeImport: mergeImport,
-    sanitizeItem: sanitizeItem, transferRoute: transferRoute, CATEGORIES: CATEGORIES,
+    sanitizeItem: sanitizeItem, sanitizeLines: sanitizeLines, parseLinesText: parseLinesText, linesToText: linesToText, transferRoute: transferRoute, CATEGORIES: CATEGORIES,
     buildBackupPayload: buildBackupPayload, excelSheets: excelSheets, buildXlsx: buildXlsx, moneyClass: moneyClass,
     APP_VERSION: APP_VERSION, renderVersionFooter: renderVersionFooter, aiNoticeAccepted: aiNoticeAccepted, showAiNotice: showAiNotice,
     hasTotalsMarkers: hasTotalsMarkers,

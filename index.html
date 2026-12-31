@@ -313,6 +313,18 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
         <label for="fValid">Válida até</label>
         <input id="fValid" type="date">
       </div>
+      <details class="field">
+        <summary>Produtos do recibo (conferir antes de salvar)</summary>
+        <label for="fLines">Um produto por linha: nome | quantidade | preço unitário | total</label>
+        <textarea id="fLines" rows="5" placeholder="Ex.: 牛乳 | 2 | 198 | 396"></textarea>
+        <label for="fSubtotal">Subtotal (¥)</label><input id="fSubtotal" type="number" inputmode="numeric" min="0">
+        <label for="fTax8">Imposto 8% (¥)</label><input id="fTax8" type="number" inputmode="numeric" min="0">
+        <label for="fTax10">Imposto 10% (¥)</label><input id="fTax10" type="number" inputmode="numeric" min="0">
+        <label for="fDiscountTotal">Desconto total (¥)</label><input id="fDiscountTotal" type="number" inputmode="numeric" min="0">
+        <label for="fPointsEarned">Pontos ganhos</label><input id="fPointsEarned" type="number" inputmode="numeric" min="0">
+        <label for="fPointsUsed">Pontos usados</label><input id="fPointsUsed" type="number" inputmode="numeric" min="0">
+        <label for="fPaymentMethod">Forma de pagamento</label><input id="fPaymentMethod" type="text" placeholder="Ex.: dinheiro, cartão, PayPay">
+      </details>
       <div class="field">
         <label for="fNote">Observações</label>
         <textarea id="fNote" rows="2" placeholder="Opcional"></textarea>
