@@ -1,24 +1,24 @@
 {
- "background_color": "#f7f3ea",
+ "background_color": "#090E1C",
  "description": "Fotografe recibos, contas e promoções no Japão e veja para onde foi o seu dinheiro.",
  "display": "standalone",
  "icons": [
   {
    "purpose": "any",
    "sizes": "192x192",
-   "src": "IMG_6759.png",
+   "src": "icon-192.png",
    "type": "image/png"
   },
   {
    "purpose": "any",
    "sizes": "512x512",
-   "src": "IMG_6758.png",
+   "src": "icon-512.png",
    "type": "image/png"
   },
   {
    "purpose": "maskable",
    "sizes": "512x512",
-   "src": "IMG_6758.png",
+   "src": "icon-512-maskable.png",
    "type": "image/png"
   }
  ],
@@ -33,7 +33,7 @@
    "icons": [
     {
      "sizes": "192x192",
-     "src": "IMG_6759.png",
+     "src": "icon-192.png",
      "type": "image/png"
     }
    ],
@@ -43,5 +43,5 @@
   }
  ],
  "start_url": "./index.html",
- "theme_color": "#091835"
+ "theme_color": "#090E1C"
 }

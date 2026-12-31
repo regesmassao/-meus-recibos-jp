@@ -3,7 +3,7 @@
    ponte/API, resposta financeira ou URL com chave/token. Cache
    antigo é apagado na ativação; dados do usuário (localStorage)
    não são tocados. */
-const CACHE = "recibos-jp-v1-35-8";
+const CACHE = "recibos-jp-v1-35-9";
 const SHELL = [
   "./",
   "./index.html",
@@ -12,9 +12,11 @@ const SHELL = [
   "./styles.css",
   "./manifest.webmanifest",
   "./futuro.js",
-  "./IMG_6760.png",
-  "./IMG_6759.png",
-  "./IMG_6758.png"
+  "./icon.svg",
+  "./icon-180.png",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./icon-512-maskable.png"
 ];
 const SHELL_PATHS = new Set(SHELL.map((u) => new URL(u, self.registration.scope).pathname));
 const SENSITIVE = ["key", "token", "chave", "senha", "password", "auth", "code"];
