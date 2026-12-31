@@ -439,14 +439,21 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
       <p class="muted">Guarde o backup num arquivo no SEU Google Drive, usando a sua ponte (script). O app fala só com o seu script: enviar manda o backup atual pra nuvem; baixar junta o backup da nuvem com os dados deste aparelho (e o que foi excluído em outro aparelho sai daqui também). O link e a chave ficam salvos só neste aparelho — nunca entram no backup exportado.</p>
       <div class="field">
         <label for="driveUrl">Link do script</label>
-        <input id="driveUrl" type="url" placeholder="Cole o link do script (termina em /exec)">
+        <div class="field-squares">
+          <input id="driveUrl" type="url" placeholder="Cole o link do script (termina em /exec)">
+          <button id="driveUrlCopy" class="square-btn" type="button" aria-label="Copiar link" title="Copiar link"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          <button id="driveUrlPaste" class="square-btn" type="button" aria-label="Colar link" title="Colar link"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg></button>
+        </div>
       </div>
       <div class="field">
         <label for="driveKey">Chave secreta</label>
-        <input id="driveKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="A mesma chave colocada no script">
+        <div class="field-squares">
+          <input id="driveKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="A mesma chave colocada no script">
+          <button id="driveKeyCopy" class="square-btn" type="button" aria-label="Copiar chave" title="Copiar chave"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          <button id="driveKeyPaste" class="square-btn" type="button" aria-label="Colar chave" title="Colar chave"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg></button>
+        </div>
         <button id="driveKeyToggle" class="secret-toggle" type="button" aria-controls="driveKey" aria-pressed="false" aria-label="Mostrar chave secreta">👁 Mostrar chave</button>
-        <button id="driveCopyAccess" class="secret-toggle" type="button" aria-label="Copiar acesso: link e chave secreta">📋 Copiar acesso</button>
-        <p class="muted" id="driveCopyWarn">⚠️ Copiar acesso inclui a chave secreta — trate como senha. Cole só na Central ou no seu próprio aparelho, nunca em grupos ou com outras pessoas.</p>
+        <p class="muted" id="driveCopyWarn">⚠️ Copiar a chave inclui a chave secreta — trate como senha. Cole só na Central ou no seu próprio aparelho, nunca em grupos ou com outras pessoas.</p>
         <p class="muted" id="driveCopyStatus" role="status" aria-live="polite"></p>
       </div>
       <div class="stack">
