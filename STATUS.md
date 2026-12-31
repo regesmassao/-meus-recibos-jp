@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.8 linhas completas.
+Atualizado: 2026-12-31, v1.35.9 ícone escuro papel claro.
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -15,6 +15,10 @@ Atualizado: 2026-12-31, v1.35.8 linhas completas.
 - Schema aditivo lines[] (JP/PT, qtd, unitário, total, desconto, imposto 8/10, JAN, validade, garantia) + subtotal, tax8/tax10, desconto total, pontos ganhos/usados, pagamento. Branco/null sem inventar.
 - IA itens→lines; revisão editável "Produtos do recibo" antes salvar; backup/import/merge preservam via sanitizeItem; Excel aba Produtos; manual v1.35.8.
 - Testes: linhas-completas + home/histórico + ponte Salário + ciclo + hubs + untangle = 20/20.
+
+## Feito v1.35.9
+- Ícone aprovado 2026-12-31 (exemplo 6 ícones escuros papel claro): fundo #090E1C, isotipo #FFF8EC, faísca ocre Recibos #B45309. icon-180 (Apple), icon-192 + icon-512 (any), icon-512-maskable (respiro maior), favicon icon.svg/icon-192, manifest/theme escuros, cache recibos-jp-v1-35-9, manual v1.35.9. Sem mudança de dados/lógica (só APP_VERSION).
+- PNG binário: workflow temporário de uso único decodifica base64 com SHA-256 conferido, commita os PNGs e apaga a si mesmo (push-files só aceita UTF-8).
 
 ## Falta
 - Ponte Apps Script ai-read: ampliar prompt para devolver campos novos estruturados (app já aceita; hoje itens nome/preço já entram).

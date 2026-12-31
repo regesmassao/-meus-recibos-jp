@@ -17,9 +17,10 @@ const PUBLIC_FILES = new Set([
   '/sw.js',
   '/manifest.webmanifest',
   '/icon.svg',
-  '/IMG_6758.png',
-  '/IMG_6759.png',
-  '/IMG_6760.png'
+  '/icon-180.png',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-512-maskable.png'
 ]);
 
 const CONTENT_TYPES = {

@@ -221,7 +221,7 @@ test('duplicado: data+valor iguais avisam mesmo com loja diferente; hora diferen
 test('merge por id: mais novo vence, cópia velha nunca sobrescreve, foto local fica', () => {
   const base = puras();
   const p = parser();
-  const g = extrair('app.js', 'function sanitizeItem(', 'function mergeImport(',
+  const g = extrair('app.js', 'function numOrNull_(', /* v1.35.8: sanitizeItem usa sanitizeLines */ 'function mergeImport(',
     {
       CATEGORIES: ['Supermercado', 'Outros'],
       TYPES: { recibo: 'Recibo', conta: 'Conta', promocao: 'Promoção', transferencia: 'Transferência' },
@@ -311,7 +311,7 @@ test('OCR imposto interno degradado e linha de item não vira loja', () => {
 });
 
 test('sanitize: campo ausente vira vazio, nunca "undefined"; OCR lê até 3000px', () => {
-  const g = extrair('app.js', 'function sanitizeItem(', 'function transferRoute(',
+  const g = extrair('app.js', 'function numOrNull_(', /* v1.35.8: sanitizeItem usa sanitizeLines */ 'function transferRoute(',
     {
       CATEGORIES: ['Outros'],
       TYPES: { recibo: 'Recibo' },
