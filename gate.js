@@ -43,6 +43,8 @@
     '.salroTravaPrincipal:active,.salroTravaSecundario:active{outline:3px solid #E60012;outline-offset:2px}' +
     '.salroTravaSecundario{background:#fff;color:#14509B;border:2px solid #14509B}' +
     '.salroTravaComprar{background:#B45309;color:#fff}' +
+    '.salroTravaOlhoBtn{display:block;margin:8px 0 0;min-height:44px;padding:10px 14px;border:1.5px solid #7FA6D6;border-radius:999px;background:#fff;color:#14509B;font-weight:800;cursor:pointer;font-family:inherit}' +
+    '.salroTravaOlhoBtn:active{outline:3px solid #B45309;outline-offset:1px}' +
     '.salroTravaLink{display:block;margin:12px auto 0;background:none;border:0;color:#14509B;' +
     'font-size:16px;font-weight:700;text-decoration:underline;cursor:pointer;padding:8px;font-family:inherit}' +
     '.salroTravaRodape{font-size:13px;opacity:.75;text-align:center;margin-top:16px;color:#091835}' +
@@ -169,20 +171,33 @@
       '<p class="salroTravaOu">ou</p>' +
       '<h3 style="margin:10px 0 0;font-size:19px;color:#091835">2. Entrar com senha</h3>' +
       '<label>E-mail<input id="salroEmail" type="email" autocomplete="email" inputmode="email"></label>' +
-      '<label>Senha<input id="salroSenha" type="password" autocomplete="current-password"></label>' +
+      '<label>Senha<input id="salroSenha" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>' +
+      '<button type="button" class="salroTravaOlhoBtn" id="salroSenhaToggle" aria-controls="salroSenha" aria-pressed="false" aria-label="Mostrar senha">👁 Mostrar senha</button>' +
       '<input id="salroSite" name="site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
       '<p class="salroTravaMsg" id="salroMsg" role="status" aria-live="polite"></p>' +
       '<button type="button" class="salroTravaPrincipal" id="salroEntrar">Entrar</button>' +
       '<button type="button" class="salroTravaSecundario" id="salroCriar">Criar conta</button>' +
       '<button type="button" class="salroTravaLink" id="salroEsqueci">Esqueci minha senha</button>' +
       '<div id="salroReset" hidden><label>Código do e-mail (6 números)<input id="salroCodigo" inputmode="numeric" autocomplete="one-time-code"></label>' +
-      '<label>Senha nova<input id="salroSenhaNova" type="password" autocomplete="new-password"></label>' +
+      '<label>Senha nova<input id="salroSenhaNova" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>' +
+      '<button type="button" class="salroTravaOlhoBtn" id="salroSenhaNovaToggle" aria-controls="salroSenhaNova" aria-pressed="false" aria-label="Mostrar senha nova">👁 Mostrar senha nova</button>' +
       '<button type="button" class="salroTravaPrincipal" id="salroRedefinir">Salvar senha nova e entrar</button></div>' +
       '<a class="salroTravaComprar" href="https://salro.com.br/recibos/">Comprar o ' + NOME + '</a>' +
       '<p class="salroTravaRodape">Grátis só a Etapa 1 e o capítulo 1 do Manual. Salro — Valorizando cada momento.</p>' +
       '</div>';
     document.body.appendChild(t);
     var $ = function (id) { return document.getElementById(id); };
+    function olho(campo, botao, nome) {
+      $(botao).onclick = function () {
+        var k = $(campo), b = $(botao), show = k.type === 'password';
+        k.type = show ? 'text' : 'password';
+        b.textContent = (show ? '🙈 Ocultar ' : '👁 Mostrar ') + nome;
+        b.setAttribute('aria-pressed', show ? 'true' : 'false');
+        b.setAttribute('aria-label', (show ? 'Ocultar ' : 'Mostrar ') + nome);
+      };
+    }
+    olho('salroSenha', 'salroSenhaToggle', 'senha');
+    olho('salroSenhaNova', 'salroSenhaNovaToggle', 'senha nova');
     function msg(m2) { $('salroMsg').textContent = m2; }
     function corpo(extra) {
       var b = { email: $('salroEmail').value.trim().toLowerCase(), senha: $('salroSenha').value,

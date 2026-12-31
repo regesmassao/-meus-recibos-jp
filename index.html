@@ -443,7 +443,8 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
       </div>
       <div class="field">
         <label for="driveKey">Chave secreta</label>
-        <input id="driveKey" type="text" placeholder="A mesma chave colocada no script">
+        <input id="driveKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="A mesma chave colocada no script">
+        <button id="driveKeyToggle" class="secret-toggle" type="button" aria-controls="driveKey" aria-pressed="false" aria-label="Mostrar chave secreta">👁 Mostrar chave</button>
       </div>
       <div class="stack">
         <button id="driveSave" class="big" type="button">Salvar link e chave</button>
