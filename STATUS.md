@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.12 padrão OJO do Salário V6.7.12 (hero saldo gigante + Início curto).
+Atualizado: 2026-12-31, v1.35.13 botão Copiar acesso (link+chave) sem desmascarar.
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -86,3 +86,29 @@ Atualizado: 2026-12-31, v1.35.12 padrão OJO do Salário V6.7.12 (hero saldo gig
 - Rollback: reverter o merge da v1.35.12 na main (volta v1.35.11,
   fb2ba69) e republicar o gh-pages anterior (752dc4e); nenhum
   dado local é tocado na ida nem na volta.
+
+## Feito v1.35.13 (2026-12-31, issue #21)
+- Reges: chave mascarada (v1.35.10) não dava pra copiar pra colar
+  na Central. Novo botão rotulado "📋 Copiar acesso" ao lado do
+  olho em Backup → Nuvem: copia "Link do script: …" + "Chave
+  secreta: …" (campo ou salvo neste aparelho) sem desmascarar —
+  campo continua type=password autocomplete=off, olho
+  Mostrar/Ocultar intacto, guarda se HTML antigo em cache.
+- Aviso antes (na tela, driveCopyWarn) e depois (driveCopyStatus,
+  role=status): a cópia inclui a chave secreta, tratar como senha,
+  colar só na Central/próprio aparelho. Sem link/chave: avisa e não
+  copia nada. Clipboard moderno + fallback Safari; valor nunca
+  logado/mostrado (sem console.*).
+- APP_VERSION/package 1.35.13, cache recibos-jp-v1-35-13, manual
+  v1.35.13, teste novo em test/chave-secreta.test.js + pins de
+  versão atualizados. Manifest absoluto, dados/sync/login
+  intactos, nenhuma migração.
+- Ressalva de teste: cópia local falhou na verificação de risco de
+  execução; trabalho via API/texto, sem executar código clonado
+  localmente (precedente 2026-12-31); repo sem CI de testes.
+  Conferência: texto ao vivo pós-merge (main + gh-pages).
+- Falta: Reges conferir no iPhone (Copiar acesso → colar na
+  Central); Figma Biblioteca Visual recebe estado final (parent).
+- Rollback: reverter o merge da v1.35.13 na main (volta v1.35.12,
+  bce2a20) e republicar o gh-pages anterior; nenhum dado local é
+  tocado na ida nem na volta.
