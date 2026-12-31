@@ -6003,9 +6003,10 @@ function renderVersionFooter(doc) {
        e a versão conferível embaixo. */
     found.className = 'app-version salro-footer';
     found.innerHTML =
-      '<img src="icon-192.png" alt="" width="56" height="56" aria-hidden="true">' +
+      '<img src="icon-192.png" alt="" width="64" height="64" aria-hidden="true">' +
       '<div class="salro-footer-phrase">Valorizando cada momento.</div>' +
-      '<div class="salro-footer-version">' + esc(text) + '</div>';
+      '<div class="salro-footer-version">' + esc(text) + '</div>' +
+      '<div class="salro-footer-copy">© 2026 Reges Massao da Costa — Todos os direitos reservados</div>';
   }
   return text;
 }
