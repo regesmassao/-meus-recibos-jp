@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.16'; /* isotipo oficial do rodapé: icon-192.png (isotipo.png não existia) (2026-12-31) */ /* quadradinhos copiar/colar por campo, sem botão gigante (2026-12-31) */ /* botão Copiar acesso link+chave sem desmascarar (2026-12-31) */ /* padrão OJO Salário V6.7.12: hero saldo gigante + Início curto (2026-12-31) */ /* login memorizado só na primeira vez + manifest absoluto (2026-12-31) */ /* chave secreta mascarada + olho mostrar/ocultar (2026-12-31) */ /* ícone escuro papel claro, faísca ocre #B45309 (aprovado 2026-12-31) */ /* ponte Salário→Recibos publicada 2026-12-30 */ /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.17'; /* isotipo oficial do rodapé: icon-192.png (isotipo.png não existia) (2026-12-31) */ /* quadradinhos copiar/colar por campo, sem botão gigante (2026-12-31) */ /* botão Copiar acesso link+chave sem desmascarar (2026-12-31) */ /* padrão OJO Salário V6.7.12: hero saldo gigante + Início curto (2026-12-31) */ /* login memorizado só na primeira vez + manifest absoluto (2026-12-31) */ /* chave secreta mascarada + olho mostrar/ocultar (2026-12-31) */ /* ícone escuro papel claro, faísca ocre #B45309 (aprovado 2026-12-31) */ /* ponte Salário→Recibos publicada 2026-12-30 */ /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 
 /* v1.35.2 (2026-12-25): correção única do ciclo 26->25 para
@@ -6004,11 +6004,87 @@ function renderVersionFooter(doc) {
     found.className = 'app-version salro-footer';
     found.innerHTML =
       '<img src="icon-192.png" alt="" width="64" height="64" aria-hidden="true">' +
+      '<span class="salro-footer-spark" aria-hidden="true"></span>' +
       '<div class="salro-footer-phrase">Valorizando cada momento.</div>' +
+      '<button type="button" class="salro-support-btn" aria-expanded="false">Falar com o suporte</button>' +
+      '<form class="salro-support-form" hidden>' +
+        '<p class="salro-support-hint">Compra não liberou, conta ou dúvida nos Recibos? Respondemos no seu e-mail.</p>' +
+        '<input class="salro-support-trap" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        '<label>Seu e-mail da compra <input class="salro-support-email" type="email" inputmode="email" autocomplete="email" placeholder="voce@exemplo.com"></label>' +
+        '<label>Como podemos ajudar? <textarea class="salro-support-text" rows="4" maxlength="2000" placeholder="Ex.: comprei e o app continua bloqueado"></textarea></label>' +
+        '<button class="salro-support-send" type="submit">Enviar para o suporte</button>' +
+        '<p class="salro-support-msg" role="status"></p>' +
+      '</form>' +
       '<div class="salro-footer-version">' + esc(text) + '</div>' +
       '<div class="salro-footer-copy">© 2026 Reges Massao da Costa — Todos os direitos reservados</div>';
   }
+  bindFooterSupport(d);
   return text;
+}
+
+/* Suporte no rodapé (v1.35.17): mesmo canal já existente do Manual e
+   do Salário — POST /suporte no Worker salro-auth, produto "recibos".
+   Nenhum contato novo inventado; nada dos dados do casal é enviado,
+   só o e-mail e a mensagem que a pessoa escrever aqui. Classes (sem
+   ids) porque o rodapé se repete nas telas. */
+var footerSupportOpenedAt = Date.now();
+function bindFooterSupport(d) {
+  if (!d || !d.querySelectorAll) return;
+  var btns = d.querySelectorAll('.salro-support-btn');
+  for (var i = 0; i < btns.length; i++) {
+    (function (btn) {
+      if (btn.dataset && btn.dataset.bound) return;
+      if (btn.dataset) btn.dataset.bound = '1';
+      var box = btn.parentNode;
+      var form = box && box.querySelector ? box.querySelector('.salro-support-form') : null;
+      if (!form) return;
+      var email = form.querySelector('.salro-support-email');
+      var texto = form.querySelector('.salro-support-text');
+      var trap = form.querySelector('.salro-support-trap');
+      var send = form.querySelector('.salro-support-send');
+      var msg = form.querySelector('.salro-support-msg');
+      btn.addEventListener('click', function () {
+        var abrir = form.hidden;
+        form.hidden = !abrir;
+        btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+        if (abrir) {
+          try { if (!email.value) email.value = localStorage.getItem('sm-ultimo-email') || ''; } catch (e) { /* sem e-mail lembrado: a pessoa digita */ }
+          email.focus();
+        }
+      });
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var clean = (texto.value || '').trim();
+        if (clean.length < 3) { msg.textContent = 'Escreva sua dúvida em poucas palavras.'; return; }
+        send.disabled = true;
+        msg.textContent = 'Enviando…';
+        var headers = { 'Content-Type': 'application/json' };
+        try {
+          var conta = JSON.parse(localStorage.getItem('sm-conta') || 'null');
+          if (conta && conta.token) headers.Authorization = 'Bearer ' + conta.token;
+        } catch (e) { /* sem conta guardada: envia sem token, como no Manual */ }
+        fetch('https://salro-auth.salro.workers.dev/suporte', {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            email: (email.value || '').trim(),
+            produto: 'recibos',
+            mensagem: clean,
+            armadilha: trap.value || '',
+            tempoMs: Date.now() - footerSupportOpenedAt
+          })
+        }).then(function (resp) {
+          return resp.json().catch(function () { return {}; }).then(function (data) {
+            if (!resp.ok) throw new Error(data.erro || 'Não foi possível enviar agora.');
+            texto.value = '';
+            msg.textContent = data.aviso || 'Recebido! Respondemos no seu e-mail.';
+          });
+        }).catch(function (e) {
+          msg.textContent = (e && e.message ? e.message : 'Erro') + ' Confira a internet e tente de novo.';
+        }).then(function () { send.disabled = false; });
+      });
+    })(btns[i]);
+  }
 }
 
 /* v1.30: deep link do atalho de tela inicial "📸 Novo recibo"
