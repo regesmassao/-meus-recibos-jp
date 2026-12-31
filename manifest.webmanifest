@@ -6,26 +6,26 @@
   {
    "purpose": "any",
    "sizes": "192x192",
-   "src": "icon-192.png",
+   "src": "/-meus-recibos-jp/icon-192.png",
    "type": "image/png"
   },
   {
    "purpose": "any",
    "sizes": "512x512",
-   "src": "icon-512.png",
+   "src": "/-meus-recibos-jp/icon-512.png",
    "type": "image/png"
   },
   {
    "purpose": "maskable",
    "sizes": "512x512",
-   "src": "icon-512-maskable.png",
+   "src": "/-meus-recibos-jp/icon-512-maskable.png",
    "type": "image/png"
   }
  ],
  "lang": "pt-BR",
  "name": "Meus Recibos JP",
  "orientation": "portrait",
- "scope": "./",
+ "scope": "/-meus-recibos-jp/",
  "short_name": "Recibos JP",
  "shortcuts": [
   {
@@ -33,15 +33,15 @@
    "icons": [
     {
      "sizes": "192x192",
-     "src": "icon-192.png",
+     "src": "/-meus-recibos-jp/icon-192.png",
      "type": "image/png"
     }
    ],
    "name": "📸 Novo recibo",
    "short_name": "Novo recibo",
-   "url": "./index.html?screen=add&foto=1"
+   "url": "/-meus-recibos-jp/?screen=add&foto=1"
   }
  ],
- "start_url": "./index.html",
+ "start_url": "/-meus-recibos-jp/",
  "theme_color": "#090E1C"
 }
