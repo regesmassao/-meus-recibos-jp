@@ -1,7 +1,7 @@
 {
   "name": "meus-recibos-jp",
   "private": true,
-  "version": "1.35.7",
+  "version": "1.35.8",
   "description": "Meus Recibos JP — PWA de recibos, contas e promoções no Japão.",
   "scripts": {
     "dev": "node server.js",

@@ -61,6 +61,6 @@ test('tela inicial formato novo presente e versão/cache alinhados', () => {
   assert.ok(fut.includes('Saldo do mês') && fut.includes('Histórico do Salário'));
   assert.ok(fut.includes('Sua prontidão do mês') && fut.includes('Marcos simples'));
   const versao = (app.match(/var APP_VERSION = '([0-9.]+)';/) || [])[1];
-  assert.equal(versao, '1.35.7');
+  assert.equal(versao, '1.35.8');
   assert.ok(sw.includes('recibos-jp-v' + versao.replace(/\./g, '-')));
 });
