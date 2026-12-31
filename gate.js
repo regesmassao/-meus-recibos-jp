@@ -70,8 +70,42 @@
     } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
     return false;
   }
+  /* Sessão memorizada (2026-12-31): guarda só o token da conta Salro
+     (nunca a senha) + quais produtos já foram liberados neste aparelho.
+     salvarConta faz merge para não apagar a liberação memorizada dos
+     outros apps da mesma origem. */
+  function contaSalva() {
+    try { return JSON.parse(localStorage.getItem('sm-conta') || 'null'); } catch (e) { return null; }
+  }
   function salvarConta(email, token) {
-    try { localStorage.setItem('sm-conta', JSON.stringify({ email: email, token: token })); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
+    try {
+      var c = contaSalva() || {};
+      if (email) c.email = email;
+      if (token) c.token = token;
+      localStorage.setItem('sm-conta', JSON.stringify(c));
+    } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
+  }
+  function liberadoMemorizado() {
+    var c = contaSalva();
+    return !!(c && c.token && c.liberados && c.liberados[PRODUTO]);
+  }
+  function memorizarLiberado(email) {
+    try {
+      var c = contaSalva() || {};
+      if (email) c.email = email;
+      c.liberados = c.liberados || {};
+      c.liberados[PRODUTO] = Date.now();
+      localStorage.setItem('sm-conta', JSON.stringify(c));
+    } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
+  }
+  function esquecerSessao() {
+    try { localStorage.removeItem('sm-conta'); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
+  }
+  function esquecerLiberado() {
+    try {
+      var c = contaSalva();
+      if (c && c.liberados) { delete c.liberados[PRODUTO]; localStorage.setItem('sm-conta', JSON.stringify(c)); }
+    } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   }
   function liberar() {
     document.documentElement.classList.remove('salro-travado');
@@ -111,6 +145,20 @@
     quandoPronto(function () { mostrarTrava(''); });
     return;
   }
+  /* Login só na primeira vez: quem já entrou e tinha este app liberado
+     abre direto, sem esperar a rede (offline inclusive). A confirmação
+     roda em fundo e só trava de novo em revogação definitiva (sessão
+     vencida/revogada ou produto não liberado); sem internet ou erro
+     passageiro do servidor, a sessão memorizada continua valendo. */
+  if (liberadoMemorizado()) {
+    confirmar(conta.token).then(function (r) {
+      if (r.ok || !r.definitivo) return;
+      if (existente) { quandoPronto(avisoExistente); return; }
+      document.documentElement.classList.add('salro-travado');
+      quandoPronto(function () { mostrarTrava(r.motivo || 'Entre na conta Salro para usar o ' + NOME + '.'); });
+    }).catch(function () { /* sem internet: sessão memorizada continua valendo */ });
+    return;
+  }
   document.documentElement.classList.add('salro-travado');
   confirmar(conta.token).then(function (r) {
     if (r.ok) { liberar(); return; }
@@ -125,11 +173,12 @@
     return fetch(API + '/conta/eu', { headers: { Authorization: 'Bearer ' + token } })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
       .then(function (x) {
-        if (x.status === 401) return { ok: false, motivo: 'Sua sessão venceu. Entre de novo.' };
-        if (x.status !== 200) return { ok: false, motivo: 'Não deu para conferir agora. Tente de novo.' };
+        if (x.status === 401) { esquecerSessao(); return { ok: false, definitivo: true, motivo: 'Sua sessão venceu. Entre de novo.' }; }
+        if (x.status !== 200) return { ok: false, definitivo: false, motivo: 'Não deu para conferir agora. Tente de novo.' };
         if (x.d.tokenNovo) salvarConta(x.d.email, x.d.tokenNovo);
-        if ((x.d.liberados || []).indexOf(PRODUTO) >= 0) return { ok: true, email: x.d.email };
-        return { ok: false, motivo: 'Esta conta ainda não tem o ' + NOME + ' liberado. Compre com o mesmo e-mail da conta, ou entre com o e-mail da compra.' };
+        if ((x.d.liberados || []).indexOf(PRODUTO) >= 0) { memorizarLiberado(x.d.email); return { ok: true, email: x.d.email }; }
+        esquecerLiberado();
+        return { ok: false, definitivo: true, motivo: 'Esta conta ainda não tem o ' + NOME + ' liberado. Compre com o mesmo e-mail da conta, ou entre com o e-mail da compra.' };
       });
   }
   function post(rota, b) {

@@ -39,29 +39,30 @@ test('manifest: 192/512 any + 512 maskable, cores escuras', () => {
   assert.equal(m.theme_color, '#090E1C');
   assert.equal(m.background_color, '#090E1C');
   const bySrc = Object.fromEntries(m.icons.map((i) => [i.src, i]));
-  assert.equal(bySrc['icon-192.png'].purpose, 'any');
-  assert.equal(bySrc['icon-192.png'].sizes, '192x192');
-  assert.equal(bySrc['icon-512.png'].purpose, 'any');
-  assert.equal(bySrc['icon-512.png'].sizes, '512x512');
-  assert.equal(bySrc['icon-512-maskable.png'].purpose, 'maskable');
-  assert.equal(bySrc['icon-512-maskable.png'].sizes, '512x512');
-  assert.equal(m.shortcuts[0].icons[0].src, 'icon-192.png');
+  assert.equal(bySrc['/-meus-recibos-jp/icon-192.png'].purpose, 'any');
+  assert.equal(bySrc['/-meus-recibos-jp/icon-192.png'].sizes, '192x192');
+  assert.equal(bySrc['/-meus-recibos-jp/icon-512.png'].purpose, 'any');
+  assert.equal(bySrc['/-meus-recibos-jp/icon-512.png'].sizes, '512x512');
+  assert.equal(bySrc['/-meus-recibos-jp/icon-512-maskable.png'].purpose, 'maskable');
+  assert.equal(bySrc['/-meus-recibos-jp/icon-512-maskable.png'].sizes, '512x512');
+  assert.equal(m.shortcuts[0].icons[0].src, '/-meus-recibos-jp/icon-192.png');
 });
 
 test('service worker: cache novo e shell com os ícones novos', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = "recibos-jp-v1-35-10";/);
+  assert.match(sw, /const CACHE = "recibos-jp-v1-35-11";/);
   for (const f of ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png']) {
     assert.ok(sw.includes('"./' + f + '"'), 'shell inclui ' + f);
   }
   assert.doesNotMatch(sw, /IMG_67(58|59|60)\.png/);
 });
 
-test('versão 1.35.10 em sincronia (app, package, manual, status, server)', () => {
-  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.10';/);
-  assert.equal(JSON.parse(read('package.json')).version, '1.35.10');
+test('versão 1.35.11 em sincronia (app, package, manual, status, server)', () => {
+  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.11';/);
+  assert.equal(JSON.parse(read('package.json')).version, '1.35.11');
+  assert.match(read('manual-recibos-v1.35.11.md'), /login memorizado/);
   assert.match(read('manual-recibos-v1.35.9.md'), /ícone escuro/);
-  assert.match(read('STATUS.md'), /v1\.35\.10/);
+  assert.match(read('STATUS.md'), /v1\.35\.11/);
   const server = read('server.js');
   for (const f of ['icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png']) {
     assert.ok(server.includes("'/" + f + "'"), 'server libera ' + f);
