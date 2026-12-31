@@ -154,5 +154,9 @@ Atualizado: 2026-12-31, v1.35.16 isotipo oficial do rodapé; anterior v1.35.15 p
 - APP_VERSION/package 1.35.16, cache recibos-jp-v1-35-16, manual
   v1.35.16, teste test/isotipo-rodape.test.js (hash do icon-192
   conferido). Dado/login/chave/preço intactos; só rodapé/versão.
+- Rodapé completo: isotipo 64px, frase 16px, versão 14px contraste
+  alto e © 2026 (padrão Salário); sem link de suporte inventado
+  (outros apps não têm no rodapé). Foto antes/depois valores
+  fictícios em recibos-rodape-antes-depois-2026-12-31/.
 - Rollback: reverter o merge da v1.35.16 na main e republicar o
   gh-pages anterior (v1.35.15); nenhum dado local é tocado.
