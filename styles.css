@@ -480,3 +480,7 @@ body.salro-valores-ocultos .salro-footer img{filter:none}
 .hn-fill{height:100%;background:var(--acento-do-app);border-radius:99px}
 .hn-bar-row{display:flex;justify-content:space-between;gap:12px}
 @media (prefers-reduced-motion:no-preference){.hn-card{transition:transform .15s ease}.hn-card:active{transform:scale(.98)}}
+
+/* v1.35.10: olho mostrar/ocultar da chave secreta */
+.secret-toggle{min-height:44px;margin-top:8px;padding:10px 14px;border-radius:999px;font-weight:800}
+.secret-toggle:active{outline:3px solid #B45309;outline-offset:1px}

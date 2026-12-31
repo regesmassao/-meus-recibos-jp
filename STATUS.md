@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.9 ícone escuro papel claro.
+Atualizado: 2026-12-31, v1.35.10 chave secreta mascarada + olho mostrar/ocultar.
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -27,3 +27,14 @@ Atualizado: 2026-12-31, v1.35.9 ícone escuro papel claro.
 
 ## Publicado v1.35.9 (2026-12-31)
 - gh-pages PNGs c9ead39, texto 5e21931; ao vivo cache recibos-jp-v1-35-9, manifest/theme #090E1C, apple-touch icon-180, SHA-256 PNGs conferidos. Issue #13 fechada. Falta Reges conferir ícone no iPhone (remover só atalho e readicionar se persistir; dados intactos).
+
+## Feito v1.35.10 (2026-12-31)
+- Auditoria chave secreta: `driveKey` era `type=text` e o valor salvo era
+  preenchido visível na tela. Agora nasce `type=password` +
+  `autocomplete=off` no HTML, com botão rotulado "👁 Mostrar chave"/
+  "🙈 Ocultar chave" (aria-pressed/aria-controls).
+- Senhas da trava (salroSenha/salroSenhaNova): já password; ganharam
+  autocomplete=off e olho rotulado mostrar/ocultar. Sem console.* em produção.
+- APP_VERSION/package 1.35.10, cache recibos-jp-v1-35-10, manual v1.35.10,
+  teste test/chave-secreta.test.js. Dados/sync intactos: mesma chave
+  localStorage rec-driveKey, nenhuma migração.
