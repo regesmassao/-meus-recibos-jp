@@ -24,3 +24,6 @@ Atualizado: 2026-12-31, v1.35.9 ícone escuro papel claro.
 - Ponte Apps Script ai-read: ampliar prompt para devolver campos novos estruturados (app já aceita; hoje itens nome/preço já entram).
 - Reges testar no iPhone com recibo supermercado real.
 - Depois: Compras, depois Supermercado; categoria Banco/Taxas quando ele mandar construir.
+
+## Publicado v1.35.9 (2026-12-31)
+- gh-pages PNGs c9ead39, texto 5e21931; ao vivo cache recibos-jp-v1-35-9, manifest/theme #090E1C, apple-touch icon-180, SHA-256 PNGs conferidos. Issue #13 fechada. Falta Reges conferir ícone no iPhone (remover só atalho e readicionar se persistir; dados intactos).
