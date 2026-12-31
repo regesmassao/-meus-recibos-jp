@@ -10,7 +10,7 @@ const read = (f) => fs.readFileSync(__dirname + '/../' + f, 'utf8');
 
 test('rodapé usa o isotipo oficial icon-192.png, sozinho', () => {
   const app = read('app.js');
-  assert.match(app, /<img src="icon-192\.png" alt="" width="56" height="56"/);
+  assert.match(app, /<img src="icon-192\.png" alt="" width="64" height="64"/);
   assert.doesNotMatch(app, /src="isotipo\.png"/);
   assert.match(app, /Valorizando cada momento\./);
 });
@@ -27,4 +27,12 @@ test('versão 1.35.16 em sincronia (app, package, sw, manual, status)', () => {
   assert.match(read('sw.js'), /const CACHE = "recibos-jp-v1-35-16";/);
   assert.match(read('manual-recibos-v1.35.16.md'), /isotipo oficial/);
   assert.match(read('STATUS.md'), /v1\.35\.16/);
+});
+
+test('rodapé completo e legível (frase, versão, direitos)', () => {
+  const app = read('app.js'); const css = read('styles.css');
+  assert.match(app, /salro-footer-copy">© 2026 Reges Massao da Costa/);
+  assert.match(css, /\.salro-footer-phrase\{font-size:16px/);
+  assert.match(css, /\.salro-footer-version\{font-size:14px/);
+  assert.doesNotMatch(app, /src="isotipo\.png"/);
 });
