@@ -15,7 +15,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 test('OJO: papel claro, marinho, ocre, hero saldo clamp 44-56', () => {
   const css = read('styles.css');
   assert.match(css, /v1\.35\.12 — padrão OJO/);
-  assert.match(css, /--fundo-papel:#FFF8EC/);
+  assert.match(css, /--fundo-papel:#FFFCF5/);
   assert.match(css, /--faixa-marinho:#091835/);
   assert.match(css, /--acento-do-app:#B45309/);
   assert.match(css, /\.hn-hero\{[^}]*border-top:4px solid var\(--acento-do-app\)[^}]*border-radius:24px/);
@@ -72,10 +72,10 @@ test('login memorizado, manifest absoluto e chave mascarada preservados', () => 
   assert.ok(html.includes('driveKeyToggle'), 'olho da chave');
 });
 
-test('versão 1.35.14 em sincronia (app, package, sw, manual, status)', () => {
-  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.14';/);
-  assert.equal(JSON.parse(read('package.json')).version, '1.35.14');
-  assert.match(read('sw.js'), /const CACHE = "recibos-jp-v1-35-14";/);
-  assert.match(read('manual-recibos-v1.35.14.md'), /quadradinhos/);
-  assert.match(read('STATUS.md'), /v1\.35\.14/);
+test('versão 1.35.15 em sincronia (app, package, sw, manual, status)', () => {
+  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.15';/);
+  assert.equal(JSON.parse(read('package.json')).version, '1.35.15');
+  assert.match(read('sw.js'), /const CACHE = "recibos-jp-v1-35-15";/);
+  assert.match(read('manual-recibos-v1.35.15.md'), /quadradinhos/);
+  assert.match(read('STATUS.md'), /v1\.35\.15/);
 });

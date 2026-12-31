@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.14 quadradinhos copiar/colar por campo (sem botão gigante).
+Atualizado: 2026-12-31, v1.35.15 papel quase branco quente #FFFCF5 (sem bege/creme).
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -140,3 +140,6 @@ Atualizado: 2026-12-31, v1.35.14 quadradinhos copiar/colar por campo (sem botão
 - Rollback: reverter o merge da v1.35.14 na main (volta v1.35.13,
   bb21ebf) e republicar o gh-pages anterior (fd8effe); nenhum dado
   local é tocado na ida nem na volta.
+
+## Feito v1.35.15 (2026-12-31)
+- Papel #FFFCF5, cartão branco, marinho, ocre detalhe; bege/creme removidos, sem grade. Só CSS/versão; dado/login/chave intactos. Manual v1.35.15. Publicar main + gh-pages.
