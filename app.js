@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.12'; /* padrão OJO Salário V6.7.12: hero saldo gigante + Início curto (2026-12-31) */ /* login memorizado só na primeira vez + manifest absoluto (2026-12-31) */ /* chave secreta mascarada + olho mostrar/ocultar (2026-12-31) */ /* ícone escuro papel claro, faísca ocre #B45309 (aprovado 2026-12-31) */ /* ponte Salário→Recibos publicada 2026-12-30 */ /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.13'; /* botão Copiar acesso link+chave sem desmascarar (2026-12-31) */ /* padrão OJO Salário V6.7.12: hero saldo gigante + Início curto (2026-12-31) */ /* login memorizado só na primeira vez + manifest absoluto (2026-12-31) */ /* chave secreta mascarada + olho mostrar/ocultar (2026-12-31) */ /* ícone escuro papel claro, faísca ocre #B45309 (aprovado 2026-12-31) */ /* ponte Salário→Recibos publicada 2026-12-30 */ /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 
 /* v1.35.2 (2026-12-25): correção única do ciclo 26->25 para
@@ -5077,6 +5077,34 @@ function driveSaveConfig() {
   driveSetStatus('✔️ Link e chave salvos neste aparelho.');
   autoSyncOnOpen();
 }
+/* v1.35.13: copiar o acesso (link+chave) sem desmascarar a chave —
+   pra colar na Central. A chave continua type=password na tela,
+   nunca é logada nem mostrada; o aviso na tela e o retorno aqui
+   deixam claro que a cópia inclui a chave secreta (senha). */
+function driveCopyAccess() {
+  var st = $('driveCopyStatus');
+  var url = String((($('driveUrl') && $('driveUrl').value) || localStorage.getItem('rec-driveUrl') || '')).trim();
+  var key = String((($('driveKey') && $('driveKey').value) || localStorage.getItem('rec-driveKey') || '')).trim();
+  if (!url || !key) {
+    if (st) st.textContent = 'Configure a nuvem primeiro: cole o link e a chave secreta e toque em Salvar link e chave. Nada foi copiado.';
+    return;
+  }
+  var text = 'Link do script: ' + url + '\nChave secreta: ' + key;
+  var done = function () { if (st) st.textContent = '✔ Acesso copiado (link + chave secreta). Trate como senha: cole só na Central ou no seu próprio aparelho, nunca em grupos ou com outras pessoas.'; };
+  var fallback = function () {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); }
+    catch (e) { if (st) st.textContent = 'Não consegui copiar automaticamente. Toque em Mostrar chave e copie com calma, sem mostrar pra ninguém.'; }
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else fallback();
+}
 /* Salro Link (v1.17): texto de conexão que o dono cola no assistente
    dele (Muse), pra ele ler e lançar neste app pela mesma ponte. */
 function linkPromptText(url, key) {
@@ -5884,6 +5912,8 @@ function bindEvents() {
     b.setAttribute('aria-pressed', show ? 'true' : 'false');
     b.setAttribute('aria-label', show ? 'Ocultar chave secreta' : 'Mostrar chave secreta');
   };
+  var btnDriveCopy = $('driveCopyAccess');
+  if (btnDriveCopy) btnDriveCopy.onclick = driveCopyAccess;
   $('linkCopy').onclick = linkCopyText;
   $('driveUp').onclick = driveUpload;
   $('driveDown').onclick = driveDownload;
