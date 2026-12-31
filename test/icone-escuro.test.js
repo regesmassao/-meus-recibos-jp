@@ -1,6 +1,6 @@
 'use strict';
 /* v1.35.10: ícone escuro papel claro (aprovado 2026-12-31).
-   Fundo #090E1C, isotipo #FFF8EC, faísca ocre Recibos #B45309.
+   Fundo #090E1C, isotipo #FFFCF5, faísca ocre Recibos #B45309.
    Confere referências, tamanhos reais dos PNGs e versão em sincronia.
    Nenhum dado do usuário é tocado por esta versão. */
 const test = require('node:test');
@@ -50,19 +50,19 @@ test('manifest: 192/512 any + 512 maskable, cores escuras', () => {
 
 test('service worker: cache novo e shell com os ícones novos', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = "recibos-jp-v1-35-14";/);
+  assert.match(sw, /const CACHE = "recibos-jp-v1-35-15";/);
   for (const f of ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png']) {
     assert.ok(sw.includes('"./' + f + '"'), 'shell inclui ' + f);
   }
   assert.doesNotMatch(sw, /IMG_67(58|59|60)\.png/);
 });
 
-test('versão 1.35.14 em sincronia (app, package, manual, status, server)', () => {
-  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.14';/);
-  assert.equal(JSON.parse(read('package.json')).version, '1.35.14');
+test('versão 1.35.15 em sincronia (app, package, manual, status, server)', () => {
+  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.15';/);
+  assert.equal(JSON.parse(read('package.json')).version, '1.35.15');
   assert.match(read('manual-recibos-v1.35.11.md'), /login memorizado/);
   assert.match(read('manual-recibos-v1.35.9.md'), /ícone escuro/);
-  assert.match(read('STATUS.md'), /v1\.35\.14/);
+  assert.match(read('STATUS.md'), /v1\.35\.15/);
   const server = read('server.js');
   for (const f of ['icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png']) {
     assert.ok(server.includes("'/" + f + "'"), 'server libera ' + f);
