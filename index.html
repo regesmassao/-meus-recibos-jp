@@ -445,6 +445,9 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
         <label for="driveKey">Chave secreta</label>
         <input id="driveKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="A mesma chave colocada no script">
         <button id="driveKeyToggle" class="secret-toggle" type="button" aria-controls="driveKey" aria-pressed="false" aria-label="Mostrar chave secreta">👁 Mostrar chave</button>
+        <button id="driveCopyAccess" class="secret-toggle" type="button" aria-label="Copiar acesso: link e chave secreta">📋 Copiar acesso</button>
+        <p class="muted" id="driveCopyWarn">⚠️ Copiar acesso inclui a chave secreta — trate como senha. Cole só na Central ou no seu próprio aparelho, nunca em grupos ou com outras pessoas.</p>
+        <p class="muted" id="driveCopyStatus" role="status" aria-live="polite"></p>
       </div>
       <div class="stack">
         <button id="driveSave" class="big" type="button">Salvar link e chave</button>
