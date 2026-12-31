@@ -35,7 +35,7 @@ test('nenhum console.* em produção (segredo nunca logado)', () => {
   }
 });
 
-test('quadradinhos copiar/colar por campo, sem botão gigante (v1.35.14)', () => {
+test('quadradinhos copiar/colar por campo, sem botão gigante (v1.35.15)', () => {
   for (const [id, label] of [['driveUrlCopy', 'Copiar link'], ['driveUrlPaste', 'Colar link'],
                              ['driveKeyCopy', 'Copiar chave'], ['driveKeyPaste', 'Colar chave']]) {
     assert.match(index, new RegExp(`id="${id}" class="square-btn"[^>]*aria-label="${label}" title="${label}"`), id);
