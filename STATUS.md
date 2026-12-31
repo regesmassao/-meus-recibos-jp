@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.15 papel quase branco quente #FFFCF5 (sem bege/creme).
+Atualizado: 2026-12-31, v1.35.16 isotipo oficial do rodapé; anterior v1.35.15 papel #FFFCF5.
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -143,3 +143,16 @@ Atualizado: 2026-12-31, v1.35.15 papel quase branco quente #FFFCF5 (sem bege/cre
 
 ## Feito v1.35.15 (2026-12-31)
 - Papel #FFFCF5, cartão branco, marinho, ocre detalhe; bege/creme removidos, sem grade. Só CSS/versão; dado/login/chave intactos. Manual v1.35.15. Publicar main + gh-pages.
+
+## Feito v1.35.16 (2026-12-31)
+- Auditoria do isotipo do rodapé: o rodapé apontava para `isotipo.png`,
+  arquivo que não existe no repo — a imagem sumia em silêncio
+  (`onerror` escondia). Correção: rodapé usa `icon-192.png`, o isotipo
+  oficial S-árvore do ícone escuro aprovado (faísca ocre #B45309),
+  sozinho, sem nome ao lado e sem faísca genérica; quadrado
+  arredondado 56px sobre o marinho, frase e versão embaixo.
+- APP_VERSION/package 1.35.16, cache recibos-jp-v1-35-16, manual
+  v1.35.16, teste test/isotipo-rodape.test.js (hash do icon-192
+  conferido). Dado/login/chave/preço intactos; só rodapé/versão.
+- Rollback: reverter o merge da v1.35.16 na main e republicar o
+  gh-pages anterior (v1.35.15); nenhum dado local é tocado.
