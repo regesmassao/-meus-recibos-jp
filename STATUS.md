@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.11 login memorizado só na primeira vez + manifest absoluto.
+Atualizado: 2026-12-31, v1.35.12 padrão OJO do Salário V6.7.12 (hero saldo gigante + Início curto).
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -60,3 +60,29 @@ Atualizado: 2026-12-31, v1.35.11 login memorizado só na primeira vez + manifest
   offline abre, 500 não desloga, 401 trava e apaga sessão).
 - Dados do casal intactos, nenhuma migração. Rollback: reverter o
   merge da v1.35.11 na main e republicar o gh-pages anterior.
+
+## Feito v1.35.12 (2026-12-31) — padrão OJO (issue #19)
+- Autorizado por Reges: mesmo padrão aprovado do Salário V6.7.12.
+  Hero benefício gigante (saldo do mês, clamp 44–56px), papel
+  claro #FFF8EC, marinho sólido #091835 sem gradiente, acento
+  Recibos Ocre #B45309 discreto (nunca pinta valor), fonte/toque
+  maiores (botões 58px, campos 52px, atalhos/cartões maiores),
+  cartões sem sombra.
+- Início curto: saldo + Entradas/Saídas + total + contas a vencer
+  + atalhos na frente; Próximo mês comprometido, Prontidão,
+  Marcos e Histórico do Salário viraram dobras toque-abre
+  (<details class="hn-fold">, mesmo conteúdo/IDs).
+- Zero função removida: ponte Salário, linhas completas 1.35.8,
+  leitura IA, backup/sync, Excel aba Produtos, ciclo editável,
+  olho ocultar valores, login memorizado/manifest absoluto/
+  chave secreta mascarada preservados. Dados do casal intactos,
+  nenhuma migração.
+- APP_VERSION/package 1.35.12, cache recibos-jp-v1-35-12, manual
+  v1.35.12, teste test/ojo-v13512.test.js.
+- Foto antes/depois (valores fictícios):
+  goals/novas-fontes-de-renda-online/files/recibos-antes-depois-2026-12-31/
+- Falta: Reges conferir no iPhone; Figma Biblioteca Visual
+  (idBnfL6ortb21rkiG2JYc9) recebe o estado final.
+- Rollback: reverter o merge da v1.35.12 na main (volta v1.35.11,
+  fb2ba69) e republicar o gh-pages anterior (752dc4e); nenhum
+  dado local é tocado na ida nem na volta.
