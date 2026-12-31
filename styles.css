@@ -484,3 +484,85 @@ body.salro-valores-ocultos .salro-footer img{filter:none}
 /* v1.35.10: olho mostrar/ocultar da chave secreta */
 .secret-toggle{min-height:44px;margin-top:8px;padding:10px 14px;border-radius:999px;font-weight:800}
 .secret-toggle:active{outline:3px solid #B45309;outline-offset:1px}
+
+/* ===== v1.35.12 — padrão OJO do Salário V6.7.12 (issue #19) =====
+   Só apresentação/organização: saldo do mês é o maior elemento
+   ("Você sabe se o mês está sobrando"), papel claro #FFF8EC,
+   marinho sólido sem gradiente, acento Recibos Ocre #B45309
+   discreto (nunca pinta valor), fonte/toque maiores, cartões
+   sem sombra, Início curto com atalhos e dobras toque-abre.
+   Nenhuma função, dado ou cálculo muda. */
+:root{--fundo-papel:#FFF8EC;--superficie-cartao:#FFFDF8;--cream:#FFF8EC;--paper:#FFFDF8;--faixa-marinho:#091835}
+body{font-size:16.5px;line-height:1.45;background:var(--fundo-papel)}
+main{padding:18px 16px}
+.topbar{background:var(--faixa-marinho);color:#FFF8EC}
+.brand{font-size:18px}
+.card,.hn-card,.home-block-card,.item,.receipt-card,.hn-detail{box-shadow:none;border:1px solid rgba(9,24,53,.12);border-radius:18px}
+.card{padding:20px 18px;margin-bottom:18px}
+.card h2{font-size:18px}
+.muted{font-size:14px}
+button.big,button.primary{min-height:58px;font-size:17px;border-radius:16px}
+input,select,textarea{min-height:52px;font-size:16px;padding:13px 14px;border-radius:14px}
+label{font-size:14.5px}
+.monthnav button{width:52px;height:52px;border-radius:14px;font-size:17px}
+.monthlabel{font-size:19px}
+.period-range{font-size:14px}
+body .salro-eye-btn{min-height:48px;font-size:14.5px;padding:10px 14px}
+.secret-toggle{min-height:48px;font-size:15px}
+/* Hero benefício: saldo gigante, maior elemento da tela */
+.hn-hero{background:var(--faixa-marinho);color:#FFF8EC;border:0;border-top:4px solid var(--acento-do-app);border-radius:24px;padding:28px 22px 24px;box-shadow:none;margin-bottom:18px}
+.hn-hero small{font-size:15px;color:#FBE5BF}
+.hn-saldo{font-size:clamp(44px,13vw,56px);line-height:1.05;font-weight:850;margin:8px 0 6px}
+.hn-hero p{font-size:15px;margin-top:14px}
+.hn-grid{gap:14px;margin-bottom:18px}
+.hn-card{min-height:104px;padding:18px;font-size:16px;font-weight:700}
+.hn-card b{font-size:24px;margin:8px 0}
+.hn-card span{font-size:14px}
+.hn-card.on{border-color:var(--acento-do-app);background:#F3EDDC;outline:2px solid var(--acento-do-app);outline-offset:-2px}
+.hn-detail{padding:18px;font-size:15.5px;margin-bottom:18px}
+.hn-row{padding:11px 0;font-size:15.5px}
+.hn-big{font-size:26px}
+/* Dobras toque-abre do Início curto (mesmo padrão Salário) */
+.hn-fold{margin:0 0 14px}
+.hn-fold>summary{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border:1px solid rgba(9,24,53,.12);border-radius:18px;background:var(--superficie-cartao);color:var(--ink);font-size:16.5px;font-weight:800;cursor:pointer;list-style:none}
+.hn-fold>summary::-webkit-details-marker{display:none}
+.hn-fold>summary::after{content:"▾";font-size:20px;color:var(--acento-do-app);flex:none}
+.hn-fold[open]>summary{border-color:var(--acento-do-app);margin-bottom:12px}
+.hn-fold[open]>summary::after{content:"▴"}
+.hn-fold>summary:active{outline:3px solid var(--acento-do-app);outline-offset:1px}
+.hn-fold .hn-section{margin-bottom:0}
+/* Total do mês: segundo número, sem competir com o saldo */
+.total-card{background:var(--faixa-marinho);color:#FFF8EC;border:0;border-radius:24px;padding:24px 22px}
+.total-label{font-size:15px}
+.total-value{font-size:clamp(36px,10vw,44px);line-height:1.08}
+.split-box,.kpi{min-height:88px;border-radius:16px;padding:14px 6px}
+.split-label{font-size:14.5px}
+.split-value{font-size:24px}
+.kpi-value{font-size:24px}
+.kpi-label{font-size:13px}
+.trend{font-size:15.5px}
+/* Atalhos da Início: grade grande, toque marca em ocre */
+.home-blocks{gap:14px;margin-bottom:18px}
+.home-block-card{min-height:112px;padding:18px 8px}
+.home-block-label{font-size:16px}
+.home-block-value{font-size:22px}
+.home-block-card.on{border-color:var(--acento-do-app);background:#F3EDDC;outline:2px solid var(--acento-do-app);outline-offset:-2px}
+.home-block-detail h2{font-size:19px}
+#dueTitle{font-size:20px}
+.due-square{width:44px;height:44px;font-size:15px}
+.decision-question{font-size:17.5px}
+.decision-actions button{min-height:58px;font-size:16.5px}
+/* Toque maior no resto do app (mesmas réguas do Salário) */
+.seg button,.chips button{min-height:48px;font-size:15px}
+.door{min-height:112px;border-radius:18px}
+.door span{font-size:16px}
+.item{min-height:72px;padding:14px}
+.receipt-card .item-title{font-size:17.5px}
+.receipt-card .item-sub{font-size:13.5px}
+.receipt-card .item-amount{font-size:20px}
+.tabbar{background:var(--faixa-marinho)}
+.tabbar button span{font-size:12.5px}
+.tabbar button.on{box-shadow:inset 0 3px 0 var(--acento-do-app)}
+.barbtn{min-height:52px;padding:8px 2px}
+.catbar-top{font-size:15px}
+@media (prefers-reduced-motion:reduce){.hn-card:active{transform:none}}

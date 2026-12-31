@@ -1437,6 +1437,7 @@ function renderHomeNovo() {
     '<div class="hn-detail hidden" id="hn-entradas"><b>De onde veio</b>' + pessoasHtml +
     '<p class="muted">Estimativa aparece marcada ESTIMATIVA e é substituída pelo holerite, sem somar duas vezes.</p></div>' +
     '<div class="hn-detail hidden" id="hn-saidas"><b>Para onde foi</b>' + catsHtml + '</div>' +
+    '<details class="hn-fold"><summary>Próximo mês já comprometido</summary>' +
     '<div class="card hn-section"><h2>Próximo mês já comprometido</h2>' +
     '<div class="hn-big">' + fmtYen(comprometido.total) +
     (pctComp ? ' · ' + pctComp + ' da renda' : '') +
@@ -1445,19 +1446,22 @@ function renderHomeNovo() {
       ? '<div class="hn-bar"><div class="hn-fill" style="width:' +
         Math.min(100, Math.round(comprometido.total / rendaProx.valor * 100)) + '%"></div></div>' : '') +
     '<p class="muted">Contas e parcelas de ' + esc(futCompTextoLongo(compProx)) +
-    ' — você vê antes de vencer, sem surpresa.</p></div>' +
+    ' — você vê antes de vencer, sem surpresa.</p></div></details>' +
+    '<details class="hn-fold"><summary>Sua prontidão do mês</summary>' +
     '<div class="card hn-section"><h2>Sua prontidão do mês</h2>' +
     futBarraProntidao('Contas cobertas', contasCobertas) +
     futBarraProntidao('Reserva do mês', reserva) +
     futBarraProntidao('Lançamentos classificados', classificados) +
-    '<p class="muted">Barras calculadas dos seus lançamentos. Não é nota oficial nem promessa.</p></div>' +
+    '<p class="muted">Barras calculadas dos seus lançamentos. Não é nota oficial nem promessa.</p></div></details>' +
+    '<details class="hn-fold"><summary>Marcos simples</summary>' +
     '<div class="card hn-section"><h2>Marcos simples</h2>' +
     '<div class="hn-row"><span>Semana 1</span><b>Conferir holerite</b></div>' +
     '<div class="hn-row"><span>Semana 2</span><b>Contas do mês</b></div>' +
     '<div class="hn-row"><span>Semana 3</span><b>Separar reserva</b></div>' +
-    '<div class="hn-row"><span>Semana 4</span><b>Fechar e comparar</b></div></div>' +
+    '<div class="hn-row"><span>Semana 4</span><b>Fechar e comparar</b></div></div></details>' +
+    '<details class="hn-fold"><summary>Histórico do Salário</summary>' +
     '<div class="card hn-section"><h2>Histórico do Salário</h2>' + histHtml +
-    '<p class="muted">Meses anteriores importados uma vez; depois cada holerite novo entra sem duplicar.</p></div>';
+    '<p class="muted">Meses anteriores importados uma vez; depois cada holerite novo entra sem duplicar.</p></div></details>';
   if (!el.dataset.hnBound) {
     el.dataset.hnBound = '1';
     el.addEventListener('click', function (ev) {
