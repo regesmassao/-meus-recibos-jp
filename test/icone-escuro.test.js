@@ -50,19 +50,19 @@ test('manifest: 192/512 any + 512 maskable, cores escuras', () => {
 
 test('service worker: cache novo e shell com os ícones novos', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = "recibos-jp-v1-35-13";/);
+  assert.match(sw, /const CACHE = "recibos-jp-v1-35-14";/);
   for (const f of ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png']) {
     assert.ok(sw.includes('"./' + f + '"'), 'shell inclui ' + f);
   }
   assert.doesNotMatch(sw, /IMG_67(58|59|60)\.png/);
 });
 
-test('versão 1.35.13 em sincronia (app, package, manual, status, server)', () => {
-  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.13';/);
-  assert.equal(JSON.parse(read('package.json')).version, '1.35.13');
+test('versão 1.35.14 em sincronia (app, package, manual, status, server)', () => {
+  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.14';/);
+  assert.equal(JSON.parse(read('package.json')).version, '1.35.14');
   assert.match(read('manual-recibos-v1.35.11.md'), /login memorizado/);
   assert.match(read('manual-recibos-v1.35.9.md'), /ícone escuro/);
-  assert.match(read('STATUS.md'), /v1\.35\.13/);
+  assert.match(read('STATUS.md'), /v1\.35\.14/);
   const server = read('server.js');
   for (const f of ['icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png']) {
     assert.ok(server.includes("'/" + f + "'"), 'server libera ' + f);

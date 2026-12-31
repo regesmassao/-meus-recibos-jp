@@ -344,7 +344,7 @@
    local: local vence; foto local nunca some); (2) indicador
    visível ☁️ Sincronizado/Pendente abaixo do topo, em todas as
    telas. Ponte e botões manuais: intocados. */
-var APP_VERSION = '1.35.13'; /* botão Copiar acesso link+chave sem desmascarar (2026-12-31) */ /* padrão OJO Salário V6.7.12: hero saldo gigante + Início curto (2026-12-31) */ /* login memorizado só na primeira vez + manifest absoluto (2026-12-31) */ /* chave secreta mascarada + olho mostrar/ocultar (2026-12-31) */ /* ícone escuro papel claro, faísca ocre #B45309 (aprovado 2026-12-31) */ /* ponte Salário→Recibos publicada 2026-12-30 */ /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
+var APP_VERSION = '1.35.14'; /* quadradinhos copiar/colar por campo, sem botão gigante (2026-12-31) */ /* botão Copiar acesso link+chave sem desmascarar (2026-12-31) */ /* padrão OJO Salário V6.7.12: hero saldo gigante + Início curto (2026-12-31) */ /* login memorizado só na primeira vez + manifest absoluto (2026-12-31) */ /* chave secreta mascarada + olho mostrar/ocultar (2026-12-31) */ /* ícone escuro papel claro, faísca ocre #B45309 (aprovado 2026-12-31) */ /* ponte Salário→Recibos publicada 2026-12-30 */ /* ciclo visível na Início se não configurado 2026-12-26, local não publicado */ /* aviso IA/consentimento 2026-12-26 */ /* ciclo 16→15, migração única 2026-12-25 */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 por ordem dele (Futuro + redistribuição + ciclo início/fechamento + caixa de decisão/tokens/rodapé) */
 var LS_KEY = 'rec-items';
 
 /* v1.35.2 (2026-12-25): correção única do ciclo 26->25 para
@@ -5077,33 +5077,77 @@ function driveSaveConfig() {
   driveSetStatus('✔️ Link e chave salvos neste aparelho.');
   autoSyncOnOpen();
 }
-/* v1.35.13: copiar o acesso (link+chave) sem desmascarar a chave —
-   pra colar na Central. A chave continua type=password na tela,
-   nunca é logada nem mostrada; o aviso na tela e o retorno aqui
-   deixam claro que a cópia inclui a chave secreta (senha). */
-function driveCopyAccess() {
+/* v1.35.14 (issue #23): quadradinhos pequenos copiar/colar POR
+   CAMPO — o botão gigante "Copiar acesso" (v1.35.13) saiu. Cada
+   quadradinho copia/cola SÓ o seu campo (link ou chave). A chave
+   continua type=password na tela, nunca é logada nem mostrada;
+   copiar a chave avisa que inclui a chave secreta (senha). Colar
+   aceita o texto antigo "Link do script:/Chave secreta:" e pega só
+   a parte do campo. Sem permissão de clipboard, instrução manual
+   na própria janelinha. */
+function driveFieldMeta(kind) {
+  return kind === 'key'
+    ? { input: 'driveKey', storage: 'rec-driveKey', nome: 'chave secreta', rotulos: ['Chave secreta:', '- Chave:'] }
+    : { input: 'driveUrl', storage: 'rec-driveUrl', nome: 'link do script', rotulos: ['Link do script:', '- Link da ponte:'] };
+}
+function driveExtractField(text, kind) {
+  var raw = String(text || '');
+  var rotulos = driveFieldMeta(kind).rotulos;
+  var linhas = raw.split(/\r?\n/);
+  for (var i = 0; i < linhas.length; i++) {
+    var linha = linhas[i].trim();
+    for (var j = 0; j < rotulos.length; j++) {
+      if (linha.indexOf(rotulos[j]) === 0) return linha.slice(rotulos[j].length).trim();
+    }
+  }
+  return raw.trim();
+}
+function driveCopyField(kind) {
   var st = $('driveCopyStatus');
-  var url = String((($('driveUrl') && $('driveUrl').value) || localStorage.getItem('rec-driveUrl') || '')).trim();
-  var key = String((($('driveKey') && $('driveKey').value) || localStorage.getItem('rec-driveKey') || '')).trim();
-  if (!url || !key) {
-    if (st) st.textContent = 'Configure a nuvem primeiro: cole o link e a chave secreta e toque em Salvar link e chave. Nada foi copiado.';
+  var meta = driveFieldMeta(kind);
+  var el = $(meta.input);
+  var value = String(((el && el.value) || localStorage.getItem(meta.storage) || '')).trim();
+  if (!value) {
+    if (st) st.textContent = 'Nada para copiar: o campo ' + meta.nome + ' está vazio. Cole o valor e toque em Salvar link e chave primeiro.';
     return;
   }
-  var text = 'Link do script: ' + url + '\nChave secreta: ' + key;
-  var done = function () { if (st) st.textContent = '✔ Acesso copiado (link + chave secreta). Trate como senha: cole só na Central ou no seu próprio aparelho, nunca em grupos ou com outras pessoas.'; };
+  var done = function () {
+    if (!st) return;
+    st.textContent = kind === 'key'
+      ? '✔ Chave copiada — inclui a chave secreta, trate como senha: cole só na Central ou no seu próprio aparelho, nunca em grupos ou com outras pessoas.'
+      : '✔ Link copiado. Cole na Central ou no seu próprio aparelho.';
+  };
   var fallback = function () {
     var ta = document.createElement('textarea');
-    ta.value = text;
+    ta.value = value;
     ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
     try { document.execCommand('copy'); done(); }
-    catch (e) { if (st) st.textContent = 'Não consegui copiar automaticamente. Toque em Mostrar chave e copie com calma, sem mostrar pra ninguém.'; }
+    catch (e) { if (st) st.textContent = 'Não consegui copiar automaticamente. Toque e segure na janelinha e escolha Copiar, sem mostrar pra ninguém.'; }
     ta.remove();
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done, fallback);
+    navigator.clipboard.writeText(value).then(done, fallback);
   } else fallback();
+}
+function drivePasteField(kind) {
+  var st = $('driveCopyStatus');
+  var meta = driveFieldMeta(kind);
+  var el = $(meta.input);
+  var manual = function () {
+    if (el) { el.focus(); if (el.select) el.select(); }
+    if (st) st.textContent = 'O aparelho não deixou colar sozinho. Toque e segure na janelinha do ' + meta.nome + ' e escolha Colar. Depois toque em Salvar link e chave.';
+  };
+  var aplicar = function (text) {
+    var value = driveExtractField(text, kind);
+    if (!value) { manual(); return; }
+    if (el) el.value = value;
+    if (st) st.textContent = '✔ ' + (kind === 'key' ? 'Chave colada (continua escondida).' : 'Link colado.') + ' Toque em Salvar link e chave para guardar neste aparelho.';
+  };
+  if (navigator.clipboard && navigator.clipboard.readText) {
+    navigator.clipboard.readText().then(aplicar, manual);
+  } else manual();
 }
 /* Salro Link (v1.17): texto de conexão que o dono cola no assistente
    dele (Muse), pra ele ler e lançar neste app pela mesma ponte. */
@@ -5912,8 +5956,14 @@ function bindEvents() {
     b.setAttribute('aria-pressed', show ? 'true' : 'false');
     b.setAttribute('aria-label', show ? 'Ocultar chave secreta' : 'Mostrar chave secreta');
   };
-  var btnDriveCopy = $('driveCopyAccess');
-  if (btnDriveCopy) btnDriveCopy.onclick = driveCopyAccess;
+  var btnUrlCopy = $('driveUrlCopy');
+  if (btnUrlCopy) btnUrlCopy.onclick = function () { driveCopyField('url'); };
+  var btnUrlPaste = $('driveUrlPaste');
+  if (btnUrlPaste) btnUrlPaste.onclick = function () { drivePasteField('url'); };
+  var btnKeyCopy = $('driveKeyCopy');
+  if (btnKeyCopy) btnKeyCopy.onclick = function () { driveCopyField('key'); };
+  var btnKeyPaste = $('driveKeyPaste');
+  if (btnKeyPaste) btnKeyPaste.onclick = function () { drivePasteField('key'); };
   $('linkCopy').onclick = linkCopyText;
   $('driveUp').onclick = driveUpload;
   $('driveDown').onclick = driveDownload;

@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.13 botão Copiar acesso (link+chave) sem desmascarar.
+Atualizado: 2026-12-31, v1.35.14 quadradinhos copiar/colar por campo (sem botão gigante).
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -112,3 +112,31 @@ Atualizado: 2026-12-31, v1.35.13 botão Copiar acesso (link+chave) sem desmascar
 - Rollback: reverter o merge da v1.35.13 na main (volta v1.35.12,
   bce2a20) e republicar o gh-pages anterior; nenhum dado local é
   tocado na ida nem na volta.
+
+## Feito v1.35.14 (2026-12-31, issue #23)
+- Pedido do Reges: botão gigante "Copiar acesso" removido. Cada
+  campo da nuvem (link do script, chave secreta) ganhou dois
+  quadradinhos pequenos (40px) ao lado da janelinha: copiar (dois
+  quadrados) e colar (prancheta), aria-label/title "Copiar link",
+  "Colar link", "Copiar chave", "Colar chave". Toque copia/cola SÓ
+  aquele campo (clipboard read/write; sem permissão, seleção manual
+  na janelinha com instrução). Colar aceita o texto antigo
+  "Link do script:/Chave secreta:" e pega só a parte do campo.
+- Chave nasce mascarada, olho Mostrar/Ocultar mantido; copiar a
+  chave avisa "inclui a chave secreta — trate como senha"; valores
+  nunca mostrados/logados (sem console.*). Zero função removida:
+  OJO, login memorizado, ponte Salário, linhas completas, dados/
+  sync intactos, nenhuma migração.
+- APP_VERSION/package 1.35.14, cache recibos-jp-v1-35-14, manual
+  v1.35.14, teste quadradinhos em test/chave-secreta.test.js + pins
+  de versão atualizados, na mesma entrega.
+- Ressalva: clone local preparado falhou na verificação de risco
+  de execução; reaplicado via API/texto sobre a main bb21ebf, sem
+  executar nem copiar o clone local. Testes em sandbox sobre os
+  arquivos buscados da API.
+- Falta: Reges conferir no iPhone os quadradinhos; foto
+  antes/depois valores fictícios; Figma Biblioteca Visual recebe
+  estado final (parent).
+- Rollback: reverter o merge da v1.35.14 na main (volta v1.35.13,
+  bb21ebf) e republicar o gh-pages anterior (fd8effe); nenhum dado
+  local é tocado na ida nem na volta.
