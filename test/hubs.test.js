@@ -43,7 +43,7 @@ test('hubs: icones do manifest existem', () => {
   if (!nome) return;
   const man = JSON.parse(fs.readFileSync(path.join(raiz, nome), 'utf8'));
   for (const ic of man.icons || []) {
-    const limpo = String(ic.src).split('?')[0].replace(/^\.\//, '');
+    const limpo = String(ic.src).split('?')[0].replace(/^\.\//, '').replace(/^\/-meus-recibos-jp\//, '');
     if (/^(https?:|data:)/.test(limpo)) continue;
     assert.ok(existe(limpo), 'icone do manifest nao existe: ' + ic.src);
   }

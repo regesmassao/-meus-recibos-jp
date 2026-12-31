@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.10 chave secreta mascarada + olho mostrar/ocultar.
+Atualizado: 2026-12-31, v1.35.11 login memorizado só na primeira vez + manifest absoluto.
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -38,3 +38,25 @@ Atualizado: 2026-12-31, v1.35.10 chave secreta mascarada + olho mostrar/ocultar.
 - APP_VERSION/package 1.35.10, cache recibos-jp-v1-35-10, manual v1.35.10,
   teste test/chave-secreta.test.js. Dados/sync intactos: mesma chave
   localStorage rec-driveKey, nenhuma migração.
+
+## Feito v1.35.11 (2026-12-31) — login memorizado só na primeira vez
+- Auditoria: token já ficava em localStorage `sm-conta` (mesma origem
+  dos apps) com renovação `tokenNovo`, mas TODA abertura esperava
+  `GET /conta/eu` atrás da trava; offline/erro do servidor, comprador
+  sem dado local caía na tela de login de novo. Manifest era relativo
+  (`./index.html`, `./`, ícones relativos) — resolvia na raiz do app,
+  mas fora do padrão absoluto da casa (Meu IR v32.2).
+- Correção gate.js: liberação confirmada é memorizada em
+  `sm-conta.liberados.recibos` (merge, não apaga outros apps; senha
+  nunca guardada, só token). Abertura com liberação memorizada entra
+  direto sem esperar rede (offline inclusive); confirmação em fundo;
+  só revogação definitiva trava (401 apaga a sessão; sem liberação
+  apaga só o cache deste app). Erro passageiro/offline mantém aberto.
+  Quem tem dado local continua entrando direto (regra da casa).
+- Manifest absoluto: start_url/scope `/-meus-recibos-jp/`, ícones e
+  atalho idem. Chave secreta mascarada+olho da v1.35.10 conferida.
+- APP_VERSION/package 1.35.11, cache recibos-jp-v1-35-11, manual
+  v1.35.11, teste test/login-memorizado.test.js (comportamento vm:
+  offline abre, 500 não desloga, 401 trava e apaga sessão).
+- Dados do casal intactos, nenhuma migração. Rollback: reverter o
+  merge da v1.35.11 na main e republicar o gh-pages anterior.
