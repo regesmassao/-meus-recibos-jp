@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.16 isotipo oficial do rodapé; anterior v1.35.15 papel #FFFCF5.
+Atualizado: 2026-12-31, v1.35.17 rodapé centrado no meio + suporte (padrão Manual).
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -154,5 +154,26 @@ Atualizado: 2026-12-31, v1.35.16 isotipo oficial do rodapé; anterior v1.35.15 p
 - APP_VERSION/package 1.35.16, cache recibos-jp-v1-35-16, manual
   v1.35.16, teste test/isotipo-rodape.test.js (hash do icon-192
   conferido). Dado/login/chave/preço intactos; só rodapé/versão.
+- Rodapé completo: isotipo 64px, frase 16px, versão 14px contraste
+  alto e © 2026 (padrão Salário); sem link de suporte inventado
+  (outros apps não têm no rodapé). Foto antes/depois valores
+  fictícios em recibos-rodape-antes-depois-2026-12-31/.
 - Rollback: reverter o merge da v1.35.16 na main e republicar o
   gh-pages anterior (v1.35.15); nenhum dado local é tocado.
+
+## Feito v1.35.17 (2026-12-31)
+- Rodapé todo NO MEIO: .app-version flex column align-items:center +
+  text-align:center (antes só a imagem centrava, texto ficava no canto);
+  isotipo oficial sozinho 64px, barrinha ocre #B45309 só detalhe, frase
+  16px só no rodapé, versão 14px centrada.
+- Suporte novo no rodapé pelo canal já existente do Manual/Salário:
+  botão "Falar com o suporte" 48px centrado abre e-mail da compra +
+  mensagem e envia POST /suporte no Worker salro-auth com produto
+  "recibos" (honeypot + tempoMs, token da conta se houver). Nenhum
+  contato inventado; nenhum dado do casal é enviado.
+- APP_VERSION/package 1.35.17, cache recibos-jp-v1-35-17, manual
+  v1.35.17, teste de centragem/suporte em test/isotipo-rodape.test.js
+  + pins. Publicar main + gh-pages (blobs idênticos).
+- Falta: Reges conferir no iPhone (rodapé + suporte); Figma (parent).
+- Rollback: reverter o merge da v1.35.17 na main (volta v1.35.16,
+  dce086a) e republicar o gh-pages anterior; dado local intacto.
