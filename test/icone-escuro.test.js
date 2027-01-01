@@ -50,16 +50,16 @@ test('manifest: 192/512 any + 512 maskable, cores escuras', () => {
 
 test('service worker: cache novo e shell com os ícones novos', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = "recibos-jp-v1-35-18";/);
+  assert.match(sw, /const CACHE = "recibos-jp-v1-35-19";/);
   for (const f of ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png']) {
     assert.ok(sw.includes('"./' + f + '"'), 'shell inclui ' + f);
   }
   assert.doesNotMatch(sw, /IMG_67(58|59|60)\.png/);
 });
 
-test('versão 1.35.18 em sincronia (app, package, manual, status, server)', () => {
+test('versão 1.35.19 em sincronia (app, package, manual, status, server)', () => {
   assert.match(read('app.js'), /var APP_VERSION = '1\.35\.18';/);
-  assert.equal(JSON.parse(read('package.json')).version, '1.35.18');
+  assert.equal(JSON.parse(read('package.json')).version, '1.35.19');
   assert.match(read('manual-recibos-v1.35.11.md'), /login memorizado/);
   assert.match(read('manual-recibos-v1.35.9.md'), /ícone escuro/);
   assert.match(read('STATUS.md'), /v1\.35\.18/);
