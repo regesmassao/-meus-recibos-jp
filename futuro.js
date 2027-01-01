@@ -1358,16 +1358,26 @@ function futBarraProntidao(rotulo, pct) {
     (p == null ? '—' : p + '%') + '</b></div>' +
     '<div class="hn-bar"><div class="hn-fill" style="width:' + (p || 0) + '%"></div></div>';
 }
+/* v1.35.18 (correção Reges 2027-01-01): gasto do mês vive do
+   dinheiro que entrou no mês ANTERIOR. Janeiro baixa do salário
+   de dezembro (pago antes), nunca da renda de janeiro que ainda
+   nem caiu — era isso que deixava o saldo vermelho no começo do
+   mês. Vale para qualquer ciclo configurado: a referência é
+   sempre uma competência antes do período das saídas. */
+function futCompEntradaReferencia(compSaidas) {
+  return futAddMeses(compSaidas, -1);
+}
 function renderHomeNovo() {
   var el = document.getElementById('homeNovo');
   if (!el || typeof viewMonth === 'undefined' || !viewMonth) return;
   var comp = monthKey(viewMonth.y, viewMonth.m);
+  var compEntrada = futCompEntradaReferencia(comp);
   /* leitura ao vivo também alimenta o histórico (mesma origem) */
-  var rendaViva = (typeof lerRendaDoSalario === 'function') ? lerRendaDoSalario(comp) : null;
+  var rendaViva = (typeof lerRendaDoSalario === 'function') ? lerRendaDoSalario(compEntrada) : null;
   var hist = futuro.historicoSalario || [];
   var entrada = null;
-  hist.forEach(function (h) { if (h.competencia === comp) entrada = h; });
-  if (!entrada && rendaViva && rendaViva.competencia === comp) entrada = rendaViva;
+  hist.forEach(function (h) { if (h.competencia === compEntrada) entrada = h; });
+  if (!entrada && rendaViva && rendaViva.competencia === compEntrada) entrada = rendaViva;
   var vis = (typeof visibleItems === 'function') ? visibleItems() : [];
   var saidasItens = vis.filter(function (it) {
     return (it.type === 'recibo' && periodKeyOf(it.date) === comp) ||
@@ -1421,15 +1431,15 @@ function renderHomeNovo() {
     '<div class="hn-hero"><small>Você sabe se o mês está sobrando</small>' +
     (saldo != null
       ? '<div class="hn-saldo ' + moneyClass(saldo, 'total') + '">' + fmtYen(saldo) + '</div>' +
-        '<div>Saldo do mês' + (pctSaldo ? ' · <b>' + pctSaldo + ' da renda</b>' : '') +
+        '<div>Saldo do mês · salário de ' + esc(futCompTextoLongo(compEntrada)) + (pctSaldo ? ' · <b>' + pctSaldo + ' da renda</b>' : '') +
         (entrada.ehEstimativa ? ' · ESTIMATIVA' : '') + '</div>'
       : '<div class="hn-saldo">Renda ainda não lida</div>' +
         '<div>Por isso não mostro saldo inventado. Conecte o Salário na aba Futuro.</div>') +
-    '<p>Entradas do Salário menos saídas dos Recibos. Toque nos cartões para ver de onde veio cada número.</p></div>' +
+    '<p>Salário de ' + esc(futCompTextoLongo(compEntrada)) + ' menos saídas de ' + esc(futCompTextoLongo(comp)) + '. Toque nos cartões para ver de onde veio cada número.</p></div>' +
     '<div class="hn-grid">' +
     '<button type="button" class="hn-card" data-hn="entradas" aria-expanded="false">↓ Entradas<b>' +
       (entradas != null ? fmtYen(entradas) : '—') + '</b><span>' +
-      (entrada ? (entrada.ehEstimativa ? 'Salário · ESTIMATIVA' : 'Salário · holerite') : 'Salário não lido') +
+      (entrada ? ('Salário de ' + futCompTextoLongo(compEntrada) + (entrada.ehEstimativa ? ' · ESTIMATIVA' : ' · holerite')) : 'Salário de ' + futCompTextoLongo(compEntrada) + ' não lido') +
       ' ›</span></button>' +
     '<button type="button" class="hn-card" data-hn="saidas" aria-expanded="false">↑ Saídas<b class="' +
       moneyClass(saidas, 'out') + '">' + fmtYen(saidas) + '</b><span>' +
@@ -1505,6 +1515,7 @@ if (typeof module !== 'undefined' && module.exports) {
     salarioDisplayNet: salarioDisplayNet, salarioLerDeMapa: salarioLerDeMapa,
     salarioHistoricoDeMapa: salarioHistoricoDeMapa, sanitizeHistoricoSalario: sanitizeHistoricoSalario,
     lerRendaDoSalario: lerRendaDoSalario, importarBackupSalario: importarBackupSalario,
+    futCompEntradaReferencia: futCompEntradaReferencia,
     getFuturo: function () { return futuro; },
     setFuturo: function (f) { futuro = sanitizeFuturo(f); return futuro; }
   };
