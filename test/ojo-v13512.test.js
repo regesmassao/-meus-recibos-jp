@@ -72,10 +72,10 @@ test('login memorizado, manifest absoluto e chave mascarada preservados', () => 
   assert.ok(html.includes('driveKeyToggle'), 'olho da chave');
 });
 
-test('versão 1.35.17 em sincronia (app, package, sw, manual, status)', () => {
-  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.17';/);
-  assert.equal(JSON.parse(read('package.json')).version, '1.35.17');
-  assert.match(read('sw.js'), /const CACHE = "recibos-jp-v1-35-17";/);
-  assert.match(read('manual-recibos-v1.35.17.md'), /quadradinhos/);
-  assert.match(read('STATUS.md'), /v1\.35\.17/);
+test('versão 1.35.18 em sincronia (app, package, sw, manual, status)', () => {
+  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.18';/);
+  assert.equal(JSON.parse(read('package.json')).version, '1.35.18');
+  assert.match(read('sw.js'), /const CACHE = "recibos-jp-v1-35-18";/);
+  assert.match(read('manual-recibos-v1.35.18.md'), /quadradinhos/);
+  assert.match(read('STATUS.md'), /v1\.35\.18/);
 });

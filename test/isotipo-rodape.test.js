@@ -1,4 +1,4 @@
-/* Isotipo oficial do rodapé (v1.35.17, 2026-12-31): o rodapé apontava
+/* Isotipo oficial do rodapé (v1.35.18, 2026-12-31): o rodapé apontava
    para isotipo.png, arquivo inexistente, e a imagem sumia. Agora usa
    icon-192.png, o isotipo S-árvore oficial do ícone escuro aprovado
    (faísca ocre #B45309), sozinho, sem nome ao lado. */
@@ -21,12 +21,12 @@ test('icon-192.png é o isotipo oficial aprovado (hash)', () => {
   assert.equal(sha, 'eac7bd2a13d44cc22887231fdcfd09948f3d524ae5dd97b51d6bfad28aefcffe');
 });
 
-test('versão 1.35.17 em sincronia (app, package, sw, manual, status)', () => {
-  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.17';/);
-  assert.equal(JSON.parse(read('package.json')).version, '1.35.17');
-  assert.match(read('sw.js'), /const CACHE = "recibos-jp-v1-35-17";/);
-  assert.match(read('manual-recibos-v1.35.17.md'), /isotipo oficial/);
-  assert.match(read('STATUS.md'), /v1\.35\.17/);
+test('versão 1.35.18 em sincronia (app, package, sw, manual, status)', () => {
+  assert.match(read('app.js'), /var APP_VERSION = '1\.35\.18';/);
+  assert.equal(JSON.parse(read('package.json')).version, '1.35.18');
+  assert.match(read('sw.js'), /const CACHE = "recibos-jp-v1-35-18";/);
+  assert.match(read('manual-recibos-v1.35.18.md'), /isotipo oficial/);
+  assert.match(read('STATUS.md'), /v1\.35\.18/);
 });
 
 test('rodapé completo e legível (frase, versão, direitos)', () => {
@@ -37,7 +37,7 @@ test('rodapé completo e legível (frase, versão, direitos)', () => {
   assert.doesNotMatch(app, /src="isotipo\.png"/);
 });
 
-test('rodapé centrado no meio + suporte existente (v1.35.17)', () => {
+test('rodapé centrado no meio + suporte existente (v1.35.18)', () => {
   const app = read('app.js'); const css = read('styles.css');
   assert.match(css, /\.app-version\{\s*display:flex; flex-direction:column; align-items:center; text-align:center;/);
   assert.match(css, /\.salro-footer-spark\{[^}]*background:#B45309/);
