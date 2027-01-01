@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.35.17 rodapé centrado no meio + suporte (padrão Manual).
+Atualizado: 2027-01-01, v1.35.18 saldo baixa do salário do mês anterior.
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -177,3 +177,16 @@ Atualizado: 2026-12-31, v1.35.17 rodapé centrado no meio + suporte (padrão Man
 - Falta: Reges conferir no iPhone (rodapé + suporte); Figma (parent).
 - Rollback: reverter o merge da v1.35.17 na main (volta v1.35.16,
   dce086a) e republicar o gh-pages anterior; dado local intacto.
+
+## Feito v1.35.18 (2027-01-01)
+- Correção Reges: gastos de janeiro usam salário de dezembro; saldo
+  comparava saídas do período com renda do mesmo período e ficava
+  vermelho. Agora entrada = competência anterior às saídas
+  (futCompEntradaReferencia), rotulada na tela ("salário de
+  dezembro de 2026"), qualquer ciclo. Futuro/próximo salário intacto.
+- APP_VERSION/package 1.35.18, cache recibos-jp-v1-35-18, manual
+  v1.35.18, teste em test/home-novo-historico.test.js + pins.
+  Dados/login/chave intactos, nenhuma migração.
+- Foto antes/depois valores fictícios:
+  goals/novas-fontes-de-renda-online/files/recibos-saldo-mes-anterior-2027-01-01/
+- Rollback: reverter merge v1.35.18 e republicar gh-pages v1.35.17.
