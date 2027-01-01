@@ -61,11 +61,11 @@ test('tela inicial formato novo presente e versão/cache alinhados', () => {
   assert.ok(fut.includes('Saldo do mês') && fut.includes('Histórico do Salário'));
   assert.ok(fut.includes('Sua prontidão do mês') && fut.includes('Marcos simples'));
   const versao = (app.match(/var APP_VERSION = '([0-9.]+)';/) || [])[1];
-  assert.equal(versao, '1.35.18');
+  assert.equal(versao, '1.35.19');
   assert.ok(sw.includes('recibos-jp-v' + versao.replace(/\./g, '-')));
 });
 
-test('v1.35.18: saídas do mês baixam do salário do mês anterior', () => {
+test('v1.35.19: saídas do mês baixam do salário do mês anterior', () => {
   assert.equal(futuro.futCompEntradaReferencia('2027-01'), '2026-12');
   assert.equal(futuro.futCompEntradaReferencia('2027-03'), '2027-02');
   const fut = fs.readFileSync(path.join(__dirname, '..', 'futuro.js'), 'utf8');

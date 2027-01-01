@@ -1,6 +1,6 @@
 # STATUS — Salro Recibos (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2027-01-01, v1.35.18 saldo baixa do salário do mês anterior.
+Atualizado: 2027-01-01, v1.35.19 aviso opcional de atualização; antes v1.35.18 saldo baixa do salário do mês anterior.
 
 ## Já lido
 - Repo main e209d816 = v1.35.7 home novo + histórico Salário. AGENTS.md: issue/PR, dados casal sagrados, ¥/R$ separados, estimativa rotulada, teste antes publicar.
@@ -190,3 +190,32 @@ Atualizado: 2027-01-01, v1.35.18 saldo baixa do salário do mês anterior.
 - Foto antes/depois valores fictícios:
   goals/novas-fontes-de-renda-online/files/recibos-saldo-mes-anterior-2027-01-01/
 - Rollback: reverter merge v1.35.18 e republicar gh-pages v1.35.17.
+
+## Feito v1.35.19 (2027-01-01) — aviso opcional de atualização
+- Pedido do Reges: avisar quem usa versão anterior que há atualização,
+  se quiser, sem forçar. Novos `aviso-atualizacao.js` (autossuficiente,
+  versão atual + produto) e `versao.json` (versão + novidade) na raiz.
+- Ao abrir, ao voltar para o app (visibilitychange) e a cada 30 min,
+  busca `./versao.json` sem cache (no-store + query de tempo); remota
+  maior mostra banner fixo no topo (papel #FFFCF5, marinho #091835,
+  acento #B45309 só detalhe, botões ≥52px): "Tem uma versão nova
+  do Recibos", dados continuam salvos neste aparelho, você
+  decide. "Atualizar agora" recarrega com `?atualizado=<versão>`;
+  "Agora não" esconde por 3 dias para aquela versão (localStorage
+  `salro-aviso-atualizacao-recibos`); versão mais nova avisa de novo.
+  Nunca apaga/migra dados, nunca força, sem console.log, rede falhou =
+  silêncio, role=status/aria.
+- index.html carrega o aviso com defer; sw.js inclui o aviso no SHELL
+  (cache `recibos-jp-v1-35-19`) e nunca cacheia `versao.json` (guarda
+  explícita no fetch). Bump completo: versão/package onde existe,
+  manual v1.35.19, pins de teste, este STATUS — mesma entrega.
+- Limite honesto: versões antigas sem este código não mostram o banner
+  desta vez (rede-primeiro traz a nova ao abrir com internet); daqui
+  em diante toda versão futura avisa.
+- Via API/texto sobre a main, sem executar nem copiar clone local;
+  teste próprio `test/aviso-atualizacao.test.js` em sandbox sobre os
+  arquivos buscados da API. Dados/login/chave intactos.
+- Falta: Reges conferir no iPhone; Figma Biblioteca Visual (parent);
+  site Atualizações é de outro agente.
+- Rollback: reverter o merge da v1.35.19 na main (volta v1.35.18)
+  e republicar o gh-pages anterior; nenhum dado local é tocado.

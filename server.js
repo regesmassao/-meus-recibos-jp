@@ -15,6 +15,8 @@ const PUBLIC_FILES = new Set([
   '/gate.js',
   '/styles.css',
   '/sw.js',
+  '/aviso-atualizacao.js',
+  '/versao.json',
   '/manifest.webmanifest',
   '/icon.svg',
   '/icon-180.png',
@@ -28,6 +30,7 @@ const CONTENT_TYPES = {
   '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png'
 };
